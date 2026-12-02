@@ -95,13 +95,15 @@ class PlaybackService : MediaSessionService() {
             }
         )
         // The notification, lock screen and the app all read the song title through this, so a
-        // station that sends code (XML, JSON, links) as its title shows nothing instead.
+        // station that sends code (XML, JSON) as its title shows the artist and song from it.
         val shown =
             object : androidx.media3.common.ForwardingPlayer(player) {
                 override fun getMediaMetadata(): androidx.media3.common.MediaMetadata {
                     val m = super.getMediaMetadata()
-                    if (m.title == null || NowPlaying.clean(m.title) != null) return m
-                    return m.buildUpon().setTitle(null).setDisplayTitle(null).build()
+                    val raw = m.title?.toString() ?: return m
+                    val shown = NowPlaying.clean(raw)
+                    if (shown == raw) return m
+                    return m.buildUpon().setTitle(shown).setDisplayTitle(shown).build()
                 }
             }
         session = MediaSession.Builder(this, shown).setCallback(Callback()).build()
@@ -156,13 +158,59 @@ object NowPlaying {
     /** What the station says is playing right now, if anything. */
     @Volatile var title: String? = null
 
-    /** A song title worth showing, or null for none, or for code some stations send instead. */
+    /**
+     * The song title to show. Some stations (Rádio Comercial) send XML or JSON instead of plain text:
+     * the artist and song are read out of it ("Artist – Song"). Anything else that is code, or a
+     * link, shows nothing.
+     */
     fun clean(title: CharSequence?): String? {
         val t = title?.toString()?.trim().orEmpty()
-        if (t.isEmpty() || t.length > 150) return null
-        if ('<' in t && '>' in t) return null // XML or HTML
-        if (t.startsWith("{") || t.startsWith("[")) return null // JSON
-        if (t.startsWith("http://") || t.startsWith("https://")) return null
+        if (t.isEmpty()) return null
+        if ('<' in t && '>' in t) return decode(xmlFields(t.replace("<![CDATA[", "").replace("]]>", "")))
+        if (t.startsWith("{") || t.startsWith("[")) return decode(jsonFields(t))
+        if (t.startsWith("http://") || t.startsWith("https://") || t.length > 150) return null
         return t
     }
+
+    private val artistKey = Regex("(?i)artist|artista|interpret|performer|singer|author|autor")
+    private val songKey = Regex("(?i)title|titulo|título|song|track|musica|música|cancion|canción|tema")
+    private val notSong = Regex("(?i)program|show|station|album|label|next|prox|id\\b|url|image|cover|date|time|dur")
+
+    /** The artist and song from whatever fields were found. */
+    private fun decode(fields: List<Pair<String, String>>): String? {
+        val values = fields.filter { it.second.isNotBlank() && it.second.length < 120 }
+        val artist = values.firstOrNull { artistKey.containsMatchIn(it.first) && !notSong.containsMatchIn(it.first) }?.second
+        val song =
+            values.firstOrNull {
+                songKey.containsMatchIn(it.first) && !artistKey.containsMatchIn(it.first) && !notSong.containsMatchIn(it.first)
+            }?.second
+        return when {
+            artist != null && song != null -> "$artist – $song"
+            else -> song ?: artist
+        }
+    }
+
+    /** <TAG>text</TAG> pairs, and tag="text" attributes. Works on cut-off XML too. */
+    private fun xmlFields(t: String): List<Pair<String, String>> {
+        val out = ArrayList<Pair<String, String>>()
+        Regex("<([A-Za-z_][\\w:.-]*)[^>]*>([^<]+)</\\1>").findAll(t).forEach {
+            out.add(it.groupValues[1] to unescape(it.groupValues[2]))
+        }
+        Regex("([A-Za-z_][\\w:.-]*)\\s*=\\s*\"([^\"]*)\"").findAll(t).forEach {
+            out.add(it.groupValues[1] to unescape(it.groupValues[2]))
+        }
+        return out
+    }
+
+    /** "key": "value" pairs at any depth. */
+    private fun jsonFields(t: String): List<Pair<String, String>> =
+        Regex("\"([^\"]+)\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").findAll(t)
+            .map { it.groupValues[1] to it.groupValues[2].replace("\\\"", "\"").replace("\\/", "/") }
+            .toList()
+
+    private fun unescape(s: String) =
+        s.trim()
+            .replace("<![CDATA[", "").replace("]]>", "")
+            .replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+            .replace("&quot;", "\"").replace("&apos;", "'").replace("&#39;", "'")
 }
