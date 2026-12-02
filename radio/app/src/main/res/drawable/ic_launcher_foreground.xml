@@ -1,27 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A soft, flat radio in white, Lemuroid Plus style. The speaker shows the grille's dots.
-     The holes are cut out (evenOdd), so it also works as the themed (monochrome) icon. -->
+<!-- "Menta" (owner's pick, 2026-12-02): a white retro radio with a round plum speaker, in the
+     Bingo/Futebol flat style. Drawn in a 512 box, placed in the adaptive icon's 72 dp centre. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <group
-        android:pivotX="54"
-        android:pivotY="54"
-        android:scaleX="1.18"
-        android:scaleY="1.18">
-        <path
-            android:pathData="M47,39 L63,27"
-            android:strokeWidth="3.6"
-            android:strokeColor="#FFFFFF"
-            android:strokeLineCap="round" />
-        <path
-            android:fillColor="#FFFFFF"
-            android:fillType="evenOdd"
-            android:pathData="M38,40 H70 A9,9 0 0 1 79,49 V66 A9,9 0 0 1 70,75 H38 A9,9 0 0 1 29,66 V49 A9,9 0 0 1 38,40 Z M35,57.5 A10,10 0 1 0 55,57.5 A10,10 0 1 0 35,57.5 Z M62.5,49 H70.5 A2.5,2.5 0 0 1 70.5,54 H62.5 A2.5,2.5 0 0 1 62.5,49 Z M59.5,62 A3,3 0 1 0 65.5,62 A3,3 0 1 0 59.5,62 Z M67.5,62 A3,3 0 1 0 73.5,62 A3,3 0 1 0 67.5,62 Z" />
-        <path
-            android:fillColor="#FFFFFF"
-            android:pathData="M43,57.5 A2,2 0 1 0 47,57.5 A2,2 0 1 0 43,57.5 Z M39,53.5 A2,2 0 1 0 43,53.5 A2,2 0 1 0 39,53.5 Z M47,53.5 A2,2 0 1 0 51,53.5 A2,2 0 1 0 47,53.5 Z M39,61.5 A2,2 0 1 0 43,61.5 A2,2 0 1 0 39,61.5 Z M47,61.5 A2,2 0 1 0 51,61.5 A2,2 0 1 0 47,61.5 Z" />
+        android:scaleX="0.140625"
+        android:scaleY="0.140625"
+        android:translateX="18"
+        android:translateY="18">
+        <path android:pathData="M210,175 L320,105" android:strokeWidth="22" android:strokeColor="#3A1F36" android:strokeLineCap="round" />
+        <path android:fillColor="#FFFFFF" android:pathData="M164,175 H348 A52,52 0 0 1 400,227 V323 A52,52 0 0 1 348,375 H164 A52,52 0 0 1 112,323 V227 A52,52 0 0 1 164,175 Z" />
+        <path android:fillColor="#3A1F36" android:pathData="M150,280 A70,70 0 1 0 290,280 A70,70 0 1 0 150,280 Z M322,215 H358 A12.5,12.5 0 0 1 358,240 H322 A12.5,12.5 0 0 1 322,215 Z" />
+        <path android:fillColor="#9FE3BE" android:pathData="M205,280 A15,15 0 1 0 235,280 A15,15 0 1 0 205,280 Z M326,275 A14,16 0 1 0 354,275 A14,16 0 1 0 326,275 Z M326,325 A14,16 0 1 0 354,325 A14,16 0 1 0 326,325 Z" />
     </group>
 </vector>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed icon: the same radio as one shape, with the speaker, dial and knobs cut out. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.140625"
+        android:scaleY="0.140625"
+        android:translateX="18"
+        android:translateY="18">
+        <path android:pathData="M210,175 L320,105" android:strokeWidth="22" android:strokeColor="#FFFFFF" android:strokeLineCap="round" />
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M164,175 H348 A52,52 0 0 1 400,227 V323 A52,52 0 0 1 348,375 H164 A52,52 0 0 1 112,323 V227 A52,52 0 0 1 164,175 Z M150,280 A70,70 0 1 0 290,280 A70,70 0 1 0 150,280 Z M322,215 H358 A12.5,12.5 0 0 1 358,240 H322 A12.5,12.5 0 0 1 322,215 Z M326,275 A14,16 0 1 0 354,275 A14,16 0 1 0 326,275 Z M326,325 A14,16 0 1 0 354,325 A14,16 0 1 0 326,325 Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M205,280 A15,15 0 1 0 235,280 A15,15 0 1 0 205,280 Z" />
+    </group>
+</vector>
