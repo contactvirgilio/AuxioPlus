@@ -30,7 +30,9 @@ import org.oxycblt.auxio.radio.databinding.ActivityVisualizerBinding
  * gesture leaves it. Only the middle of the screen (between the top
  * quarter and the bottom fifth) reacts to touch, split in three columns:
  * - Left: double tap for the previous favourite (looping), drag up or down for the brightness.
- * - Middle: tap to play or stop, long press to add or remove the station from favourites.
+ * - Middle: tap for the next visualizer style (grille, wave, bars, rings; remembered), long press
+ *   to add or remove the station from favourites.
+ * - The pill: tap to play or stop.
  * - Right: double tap for the next favourite (looping), drag up or down for the volume.
  */
 class VisualizerActivity : AppCompatActivity() {
@@ -68,7 +70,28 @@ class VisualizerActivity : AppCompatActivity() {
             val station = c.currentMediaItem?.mediaMetadata?.station?.toString()
             val song = NowPlaying.clean(c.mediaMetadata.title)
             showPill(listOfNotNull(station, song).joinToString(" – "))
+            player.currentStation()?.let {
+                binding.visualizerFull.setTile(org.oxycblt.auxio.radio.Tiles.initials(it.name), org.oxycblt.auxio.radio.Tiles.color(it))
+            }
         }
+        binding.visualizerFull.style = savedStyle()
+        binding.visualizerPill.setOnClickListener {
+            player.togglePlaying()
+            showMessage(getString(R.string.desc_play_pause))
+        }
+    }
+
+    private val prefs by lazy { getSharedPreferences("visualizer", MODE_PRIVATE) }
+
+    private fun savedStyle() =
+        VisualizerStyle.entries.firstOrNull { it.name == prefs.getString(KEY_STYLE, null) } ?: VisualizerStyle.GRILLE
+
+    /** The next style, looping, and keep it for next time. */
+    private fun nextStyle() {
+        val all = VisualizerStyle.entries
+        val style = all[(binding.visualizerFull.style.ordinal + 1) % all.size]
+        binding.visualizerFull.style = style
+        prefs.edit().putString(KEY_STYLE, style.name).apply()
     }
 
     private val clock = Runnable { tick() }
@@ -117,8 +140,7 @@ class VisualizerActivity : AppCompatActivity() {
 
                 override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
                     if (zone(e.x) != Zone.MIDDLE) return false
-                    player.togglePlaying()
-                    showMessage(getString(R.string.desc_play_pause))
+                    nextStyle()
                     return true
                 }
 
@@ -249,6 +271,7 @@ class VisualizerActivity : AppCompatActivity() {
         const val BAND_BOTTOM = 0.82f
         const val LEVEL_MS = 900L
         const val PILL_MAX_WIDTH = 0.85f
+        const val KEY_STYLE = "style"
         val PT = java.util.Locale("pt", "PT")
     }
 }

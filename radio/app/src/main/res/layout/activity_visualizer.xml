@@ -5,7 +5,7 @@
     android:background="#000000"
     android:keepScreenOn="true">
 
-    <org.oxycblt.auxio.radio.visualizer.SpeakerView
+    <org.oxycblt.auxio.radio.visualizer.RadioVisualizerView
         android:id="@+id/visualizer_full"
         android:layout_width="match_parent"
         android:layout_height="match_parent"

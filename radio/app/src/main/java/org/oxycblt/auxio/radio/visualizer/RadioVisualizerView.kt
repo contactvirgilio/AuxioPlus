@@ -15,13 +15,27 @@ import kotlin.math.max
 import kotlin.math.min
 import org.oxycblt.auxio.radio.NowPlaying
 
+/** The radio's visualizer styles, switched with a tap in the middle of the full screen page. */
+enum class VisualizerStyle {
+    /** A dot grid corner to corner: the middle is the bass, the edge the treble, like a speaker cone. */
+    GRILLE,
+
+    /** The sound wave itself, a glowing line across the screen. */
+    SCOPE,
+
+    /** Bars for each band growing up and down from a centre line. */
+    MIRROR,
+
+    /** Wobbly rings around the station tile: inner rings the bass, outer rings the treble. */
+    RINGS,
+}
+
 /**
- * A speaker grille: a grid of dots over the whole screen, corner to corner, with no frame. The
- * middle of the grille is the bass and the edge the treble, like a speaker cone, and each dot grows and lights up with its band. Colours are
- * AuxioPlus palettes, fading to a new one on each new song (or every 2.5 minutes); now and then a
- * rare, legendary or unique preset turns up and the grille sparkles. Nothing is shown in words.
+ * The full screen visualizer in four [VisualizerStyle]s. Colours are AuxioPlus palettes, fading to a
+ * new one on each new song (or every 2.5 minutes); now and then a rare, legendary or unique preset
+ * turns up and it sparkles. It follows whatever the station plays, music or voice.
  */
-class SpeakerView
+class RadioVisualizerView
 @JvmOverloads
 constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0) :
     View(context, attrs, defStyleAttr) {
@@ -35,6 +49,43 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     private val frame = Runnable { onFrame() }
 
     private val levels = FloatArray(BANDS)
+    /** Finer bands, for the bars and rings. */
+    private val fine = FloatArray(FINE_BANDS)
+
+    var style = VisualizerStyle.GRILLE
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    /** The station's tile in the middle of the rings. */
+    private var tileText = ""
+    private var tileColor = 0
+    private val tilePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val tileTextPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+        }
+
+    fun setTile(text: String, color: Int) {
+        tileText = text
+        tileColor = color
+        invalidate()
+    }
+
+    private val linePaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val path = android.graphics.Path()
+    private val bar = RectF()
+    private var phase = 0f
+    private val wave = FloatArray(WAVE_POINTS)
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val sparkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val frameRect = RectF()
@@ -150,6 +201,17 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             val target = ((db - FLOOR_DB) / -FLOOR_DB).coerceIn(0f, 1f)
             levels[band] = if (target > levels[band]) target else max(target, levels[band] - FALL_PER_SECOND * dt)
         }
+        if (style == VisualizerStyle.MIRROR || style == VisualizerStyle.RINGS) {
+            for (band in 0 until FINE_BANDS) {
+                val low = Spectrum.logFrequency(band.toFloat() / FINE_BANDS, maxFrequency)
+                val high = Spectrum.logFrequency((band + 1f) / FINE_BANDS, maxFrequency)
+                val db = spectrum.peakDecibels(low, high, buffer.sampleRate)
+                val target = ((db - FLOOR_DB) / -FLOOR_DB).coerceIn(0f, 1f)
+                fine[band] = if (target > fine[band]) target else max(target, fine[band] - FALL_PER_SECOND * dt)
+            }
+        }
+        if (style == VisualizerStyle.SCOPE) takeWave()
+        phase += dt * (0.6f + 2.4f * levels[0])
         updatePalette()
         invalidate()
         postOnAnimation(frame)
@@ -203,6 +265,16 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     override fun onDraw(canvas: Canvas) {
         canvas.drawColor(Color.BLACK)
         if (!paletteReady) return
+        when (style) {
+            VisualizerStyle.GRILLE -> drawGrille(canvas)
+            VisualizerStyle.SCOPE -> drawScope(canvas)
+            VisualizerStyle.MIRROR -> drawMirror(canvas)
+            VisualizerStyle.RINGS -> drawRings(canvas)
+        }
+        drawSparks(canvas)
+    }
+
+    private fun drawGrille(canvas: Canvas) {
         val minR = spacing * 0.1f
         val maxR = spacing * 0.46f
         for (i in dotX.indices) {
@@ -212,7 +284,116 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             dotPaint.alpha = (70 + 185 * min(1f, level * 1.4f)).toInt()
             canvas.drawCircle(dotX[i], dotY[i], minR + (maxR - minR) * level, dotPaint)
         }
-        drawSparks(canvas)
+    }
+
+    /**
+     * The newest stretch of the wave, started where it crosses zero going up so a steady tone holds
+     * still, and smoothed a little so it glows rather than buzzes.
+     */
+    private fun takeWave() {
+        val span = WAVE_POINTS * WAVE_STEP
+        var start = samples.size - span - 1
+        val earliest = max(1, samples.size - span * 2)
+        var i = start
+        while (i > earliest) {
+            if (samples[i - 1] < 0f && samples[i] >= 0f) {
+                start = i
+                break
+            }
+            i--
+        }
+        for (k in 0 until WAVE_POINTS) {
+            var sum = 0f
+            for (j in 0 until WAVE_STEP) sum += samples[start + k * WAVE_STEP + j]
+            val v = sum / WAVE_STEP
+            wave[k] = wave[k] + (v - wave[k]) * 0.6f
+        }
+    }
+
+    private fun drawScope(canvas: Canvas) {
+        val w = width.toFloat()
+        val cy = height / 2f
+        val amp = min(width, height) * 0.42f
+        path.reset()
+        for (k in 0 until WAVE_POINTS) {
+            val x = w * k / (WAVE_POINTS - 1)
+            // Fade the ends to the centre line, so the wave floats in the middle.
+            val edge = kotlin.math.sin(Math.PI * k / (WAVE_POINTS - 1)).toFloat()
+            val y = cy - (wave[k] * 2.2f).coerceIn(-1f, 1f) * amp * edge
+            if (k == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        linePaint.shader =
+            android.graphics.LinearGradient(0f, 0f, w, 0f, shown[Ramp.SIZE / 4], shown[Ramp.SIZE - 1], android.graphics.Shader.TileMode.CLAMP)
+        // A wide soft glow under a crisp line.
+        linePaint.strokeWidth = 10f * density
+        linePaint.alpha = 60
+        canvas.drawPath(path, linePaint)
+        linePaint.strokeWidth = 3f * density
+        linePaint.alpha = 255
+        canvas.drawPath(path, linePaint)
+        linePaint.shader = null
+    }
+
+    private fun drawMirror(canvas: Canvas) {
+        val w = width.toFloat()
+        val cy = height / 2f
+        val gap = w / FINE_BANDS
+        val barW = gap * 0.62f
+        val maxH = min(width, height) * 0.5f
+        val r = barW / 2
+        fillPaint.shader =
+            android.graphics.LinearGradient(0f, cy - maxH, 0f, cy + maxH,
+                intArrayOf(shown[Ramp.SIZE - 1], shown[Ramp.SIZE / 2], shown[Ramp.SIZE - 1]), null,
+                android.graphics.Shader.TileMode.CLAMP)
+        for (i in 0 until FINE_BANDS) {
+            val level = fine[i]
+            val h = max(barW / 2, level * maxH)
+            val x = i * gap + (gap - barW) / 2
+            bar.set(x, cy - h, x + barW, cy + h)
+            fillPaint.alpha = (110 + 145 * level).toInt().coerceAtMost(255)
+            canvas.drawRoundRect(bar, r, r, fillPaint)
+        }
+        fillPaint.shader = null
+        fillPaint.alpha = 255
+    }
+
+    private fun drawRings(canvas: Canvas) {
+        val cx = width / 2f
+        val cy = height / 2f
+        val unit = min(width, height) / 2f
+        val tile = 34f * density
+        val first = tile * 0.9f
+        val gap = (unit * 0.95f - first) / RINGS
+        val perRing = FINE_BANDS / RINGS
+        for (k in 0 until RINGS) {
+            var level = 0f
+            for (b in k * perRing until (k + 1) * perRing) level = max(level, fine[b])
+            val base = first + gap * (k + 0.5f)
+            val wobble = gap * 0.85f * level
+            val lobes = 4 + k
+            path.reset()
+            val steps = 96
+            for (j in 0..steps) {
+                val a = (j.toFloat() / steps) * 2f * Math.PI.toFloat()
+                val rr = base + wobble * (0.6f * kotlin.math.sin(lobes * a + phase * (1f + k * 0.15f)) +
+                    0.4f * kotlin.math.sin((lobes + 3) * a - phase * 1.3f))
+                val x = cx + rr * kotlin.math.cos(a)
+                val y = cy + rr * kotlin.math.sin(a)
+                if (j == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            path.close()
+            linePaint.color = shown[((1f - k.toFloat() / RINGS) * 0.5f * (Ramp.SIZE - 1) + level * 0.5f * (Ramp.SIZE - 1)).toInt().coerceIn(0, Ramp.SIZE - 1)]
+            linePaint.alpha = (255 * (1f - k * 0.1f) * (0.45f + 0.55f * level)).toInt().coerceIn(40, 255)
+            linePaint.strokeWidth = max(2f, (7f - k * 0.6f)) * density
+            canvas.drawPath(path, linePaint)
+        }
+        if (tileText.isNotEmpty()) {
+            tilePaint.color = tileColor
+            bar.set(cx - tile / 2, cy - tile / 2, cx + tile / 2, cy + tile / 2)
+            canvas.drawRoundRect(bar, tile * 0.24f, tile * 0.24f, tilePaint)
+            tileTextPaint.textSize = (if (tileText.length > 2) 11f else 14f) * density
+            canvas.drawText(tileText, cx, cy - (tileTextPaint.descent() + tileTextPaint.ascent()) / 2, tileTextPaint)
+        }
     }
 
     private fun drawSparks(canvas: Canvas) {
@@ -244,6 +425,10 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         const val FFT_SIZE = 4096
         const val FLOOR_DB = -70f
         const val BANDS = 14
+        const val FINE_BANDS = 35
+        const val RINGS = 7
+        const val WAVE_POINTS = 256
+        const val WAVE_STEP = 4
         const val FALL_PER_SECOND = 1.6f
         const val MAX_FRAME_TIME = 0.1f
         const val MAX_PALETTE_MS = 150_000L
