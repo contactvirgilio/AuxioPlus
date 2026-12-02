@@ -6,36 +6,108 @@
     android:background="@color/bg"
     android:orientation="vertical">
 
-    <!-- Title: Bingo's round badge with the radio, and the page name. -->
+    <!-- Header (mock B): the page name on the left, Bingo's tiles as small icon-only buttons on the right. -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingVertical="12dp">
-
-        <FrameLayout
-            android:layout_width="64dp"
-            android:layout_height="64dp"
-            android:background="@drawable/bg_badge"
-            android:elevation="2dp">
-
-            <ImageView
-                android:layout_width="28dp"
-                android:layout_height="28dp"
-                android:layout_gravity="center"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_radio" />
-        </FrameLayout>
+        android:paddingHorizontal="16dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="10dp">
 
         <TextView
             android:id="@+id/title"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:textColor="@color/ink"
-            android:textSize="22sp"
+            android:textSize="24sp"
             android:textStyle="bold" />
+
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/tile_favorites"
+            style="@style/Widget.Radio.Tile"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_marginStart="0dp"
+            android:clickable="true"
+            android:contentDescription="@string/lbl_favorites"
+            android:focusable="true">
+
+            <ImageView
+                android:id="@+id/tile_favorites_icon"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_star"
+                app:tint="@color/ink" />
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/tile_search"
+            style="@style/Widget.Radio.Tile"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_marginStart="8dp"
+            android:clickable="true"
+            android:contentDescription="@string/lbl_search"
+            android:focusable="true">
+
+            <ImageView
+                android:id="@+id/tile_search_icon"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_search"
+                app:tint="@color/ink" />
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/tile_url"
+            style="@style/Widget.Radio.Tile"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_marginStart="8dp"
+            android:clickable="true"
+            android:contentDescription="@string/lbl_add_url"
+            android:focusable="true">
+
+            <ImageView
+                android:id="@+id/tile_url_icon"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_add"
+                app:tint="@color/ink" />
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/tile_night"
+            style="@style/Widget.Radio.Tile"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_marginStart="8dp"
+            android:clickable="true"
+            android:contentDescription="@string/lbl_night"
+            android:focusable="true">
+
+            <ImageView
+                android:id="@+id/tile_night_icon"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_night"
+                app:tint="@color/ink" />
+        </com.google.android.material.card.MaterialCardView>
     </LinearLayout>
 
     <com.google.android.material.textfield.TextInputLayout
@@ -172,6 +244,7 @@
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="16dp"
         android:layout_marginTop="8dp"
+        android:layout_marginBottom="12dp"
         android:clickable="true"
         android:focusable="true"
         android:visibility="gone"
@@ -239,158 +312,4 @@
                 app:tint="@color/on_pink" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
-
-    <!-- Bingo's bar of tiles. -->
-    <LinearLayout
-        android:id="@+id/bar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:clipChildren="false"
-        android:clipToPadding="false"
-        android:paddingHorizontal="12dp"
-        android:paddingTop="6dp"
-        android:paddingBottom="12dp">
-
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/tile_favorites"
-            style="@style/Widget.Radio.Tile"
-            android:layout_width="0dp"
-            android:layout_height="62dp"
-            android:layout_marginHorizontal="4dp"
-            android:layout_weight="1"
-            android:clickable="true"
-            android:focusable="true">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:gravity="center"
-                android:orientation="vertical">
-
-                <ImageView
-                    android:id="@+id/tile_favorites_icon"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_star"
-                    app:tint="@color/ink" />
-
-                <TextView
-                    android:id="@+id/tile_favorites_text"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="@string/lbl_favorites"
-                    android:textColor="@color/ink"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/tile_search"
-            style="@style/Widget.Radio.Tile"
-            android:layout_width="0dp"
-            android:layout_height="62dp"
-            android:layout_marginHorizontal="4dp"
-            android:layout_weight="1"
-            android:clickable="true"
-            android:focusable="true">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:gravity="center"
-                android:orientation="vertical">
-
-                <ImageView
-                    android:id="@+id/tile_search_icon"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_search"
-                    app:tint="@color/ink" />
-
-                <TextView
-                    android:id="@+id/tile_search_text"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="@string/lbl_search"
-                    android:textColor="@color/ink"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/tile_url"
-            style="@style/Widget.Radio.Tile"
-            android:layout_width="0dp"
-            android:layout_height="62dp"
-            android:layout_marginHorizontal="4dp"
-            android:layout_weight="1"
-            android:clickable="true"
-            android:focusable="true">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:gravity="center"
-                android:orientation="vertical">
-
-                <ImageView
-                    android:id="@+id/tile_url_icon"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_add"
-                    app:tint="@color/ink" />
-
-                <TextView
-                    android:id="@+id/tile_url_text"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="@string/lbl_url"
-                    android:textColor="@color/ink"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/tile_night"
-            style="@style/Widget.Radio.Tile"
-            android:layout_width="0dp"
-            android:layout_height="62dp"
-            android:layout_marginHorizontal="4dp"
-            android:layout_weight="1"
-            android:clickable="true"
-            android:focusable="true">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:gravity="center"
-                android:orientation="vertical">
-
-                <ImageView
-                    android:id="@+id/tile_night_icon"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_night"
-                    app:tint="@color/ink" />
-
-                <TextView
-                    android:id="@+id/tile_night_text"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="@string/lbl_night"
-                    android:textColor="@color/ink"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-    </LinearLayout>
 </LinearLayout>

@@ -53,9 +53,9 @@
         <item name="android:stateListAnimator">@animator/press</item>
     </style>
 
-    <!-- A bottom tile: icon over a small label, as in Bingo's bar. -->
+    <!-- A small icon-only tile at the top, from Bingo's bar. -->
     <style name="Widget.Radio.Tile" parent="Widget.Radio.Card">
-        <item name="cardCornerRadius">20dp</item>
+        <item name="cardCornerRadius">15dp</item>
     </style>
 
     <!-- Country chips: card tiles, pink when picked. -->

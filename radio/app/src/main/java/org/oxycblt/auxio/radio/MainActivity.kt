@@ -55,8 +55,6 @@ class MainActivity : AppCompatActivity() {
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             // The whole page sits above the navigation bar (or the keyboard), so the tiles are never cut.
             v.updatePadding(left = bars.left, top = bars.top, right = bars.right, bottom = maxOf(bars.bottom, ime.bottom))
-            // With the keyboard up, the bottom bar hides behind it and the list ends at its top.
-            binding.bar.isVisible = ime.bottom == 0
             insets
         }
 
@@ -117,7 +115,7 @@ class MainActivity : AppCompatActivity() {
         binding.tileUrl.setOnClickListener { StationDialog.show(this, null) }
         val night = DayNight.isNight(this)
         binding.tileNightIcon.setImageResource(if (night) R.drawable.ic_day else R.drawable.ic_night)
-        binding.tileNightText.setText(if (night) R.string.lbl_day else R.string.lbl_night)
+        binding.tileNight.contentDescription = getString(if (night) R.string.lbl_day else R.string.lbl_night)
         binding.tileNight.setOnClickListener { DayNight.toggle(this) }
         showTab(favorites = savedInstanceState?.getBoolean(KEY_TAB, true) ?: true)
 
@@ -155,9 +153,7 @@ class MainActivity : AppCompatActivity() {
         val onPink = getColor(R.color.on_pink)
         val ink = getColor(R.color.ink)
         binding.tileFavoritesIcon.setColorFilter(if (favorites) onPink else ink)
-        binding.tileFavoritesText.setTextColor(if (favorites) onPink else ink)
         binding.tileSearchIcon.setColorFilter(if (!favorites) onPink else ink)
-        binding.tileSearchText.setTextColor(if (!favorites) onPink else ink)
         binding.favoritesList.isVisible = favorites
         binding.favoritesEmpty.isVisible = favorites && Favorites.stations.value.isEmpty()
         binding.searchBar.isVisible = !favorites
