@@ -40,8 +40,10 @@ class MainActivity : AppCompatActivity() {
     private var lastQuery: String? = null
     private var country: String? = null
     private var searchError = false
+    private var favoritesTab = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        DayNight.apply(this)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         Favorites.init(this)
@@ -52,9 +54,9 @@ class MainActivity : AppCompatActivity() {
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             v.updatePadding(left = bars.left, top = bars.top, right = bars.right)
-            binding.bottomNav.updatePadding(bottom = bars.bottom)
+            binding.bar.updatePadding(bottom = bars.bottom + (10 * resources.displayMetrics.density).toInt())
             // With the keyboard up, the bottom bar hides behind it and the list ends at its top.
-            binding.bottomNav.isVisible = ime.bottom == 0
+            binding.bar.isVisible = ime.bottom == 0
             v.updatePadding(bottom = if (ime.bottom > 0) ime.bottom else 0)
             insets
         }
@@ -78,10 +80,6 @@ class MainActivity : AppCompatActivity() {
         binding.searchList.adapter = searchAdapter
         reorderHelper.attachToRecyclerView(binding.favoritesList)
 
-        binding.toolbar.setOnMenuItemClickListener {
-            if (it.itemId == R.id.action_add_url) StationDialog.show(this, null)
-            true
-        }
 
         binding.searchInput.doAfterTextChanged { scheduleSearch(it?.toString().orEmpty(), DEBOUNCE_MS) }
         binding.searchInput.setOnEditorActionListener { _, action, _ ->
@@ -102,18 +100,21 @@ class MainActivity : AppCompatActivity() {
             scheduleSearch(binding.searchInput.text.toString(), 0, force = true)
         }
 
-        binding.bottomNav.setOnItemSelectedListener {
-            showTab(it.itemId)
-            true
-        }
-        binding.bottomNav.setOnItemReselectedListener {
-            if (it.itemId == R.id.tab_search) {
+        binding.tileFavorites.setOnClickListener { showTab(favorites = true) }
+        binding.tileSearch.setOnClickListener {
+            if (!favoritesTab) {
+                // Tapping Procurar again opens the keyboard.
                 binding.searchInput.requestFocus()
-                getSystemService(InputMethodManager::class.java)
-                    .showSoftInput(binding.searchInput, 0)
+                getSystemService(InputMethodManager::class.java).showSoftInput(binding.searchInput, 0)
             }
+            showTab(favorites = false)
         }
-        showTab(binding.bottomNav.selectedItemId)
+        binding.tileUrl.setOnClickListener { StationDialog.show(this, null) }
+        val night = DayNight.isNight(this)
+        binding.tileNightIcon.setImageResource(if (night) R.drawable.ic_day else R.drawable.ic_night)
+        binding.tileNightText.setText(if (night) R.string.lbl_day else R.string.lbl_night)
+        binding.tileNight.setOnClickListener { DayNight.toggle(this) }
+        showTab(favorites = savedInstanceState?.getBoolean(KEY_TAB, true) ?: true)
 
         binding.miniPlayer.setOnClickListener {
             startActivity(Intent(this, VisualizerActivity::class.java))
@@ -132,12 +133,26 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun isFavoritesTab() = binding.bottomNav.selectedItemId == R.id.tab_favorites
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_TAB, favoritesTab)
+    }
 
-    private fun showTab(id: Int) {
-        val favorites = id == R.id.tab_favorites
-        binding.toolbar.title = getString(if (favorites) R.string.lbl_favorites else R.string.lbl_search)
-        binding.toolbar.menu.findItem(R.id.action_add_url).isVisible = favorites
+    private fun isFavoritesTab() = favoritesTab
+
+    private fun showTab(favorites: Boolean) {
+        favoritesTab = favorites
+        binding.title.setText(if (favorites) R.string.lbl_favorites else R.string.lbl_search)
+        // The open page's tile is pink, as Bingo marks what's on.
+        for ((tile, on) in listOf(binding.tileFavorites to favorites, binding.tileSearch to !favorites)) {
+            tile.setCardBackgroundColor(getColor(if (on) R.color.pink else R.color.card))
+        }
+        val onPink = getColor(R.color.on_pink)
+        val ink = getColor(R.color.ink)
+        binding.tileFavoritesIcon.setColorFilter(if (favorites) onPink else ink)
+        binding.tileFavoritesText.setTextColor(if (favorites) onPink else ink)
+        binding.tileSearchIcon.setColorFilter(if (!favorites) onPink else ink)
+        binding.tileSearchText.setTextColor(if (!favorites) onPink else ink)
         binding.favoritesList.isVisible = favorites
         binding.favoritesEmpty.isVisible = favorites && Favorites.stations.value.isEmpty()
         binding.searchBar.isVisible = !favorites
@@ -224,7 +239,7 @@ class MainActivity : AppCompatActivity() {
         binding.miniStatus.text = c.statusText(this)
         Logos.load(binding.miniLogo, binding.miniLetter, station)
         val playing = c.playWhenReady && c.playerError == null
-        binding.miniPlay.setIconResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
+        binding.miniPlay.setImageResource(if (playing) R.drawable.ic_stop else R.drawable.ic_play)
         binding.miniPlay.contentDescription =
             getString(if (playing) R.string.desc_pause else R.string.desc_play)
     }
@@ -248,5 +263,6 @@ class MainActivity : AppCompatActivity() {
 
     private companion object {
         const val DEBOUNCE_MS = 450L
+        const val KEY_TAB = "favorites_tab"
     }
 }

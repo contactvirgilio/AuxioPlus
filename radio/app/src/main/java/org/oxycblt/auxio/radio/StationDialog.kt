@@ -19,7 +19,7 @@ object StationDialog {
                 .setTitle(if (existing == null) R.string.lbl_add_url else R.string.lbl_edit)
                 .setView(binding.root)
                 .setPositiveButton(R.string.lbl_save, null)
-                .setNegativeButton(android.R.string.cancel, null)
+                .setNegativeButton(R.string.lbl_cancel, null)
                 .show()
         dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
             val url = binding.stationUrlInput.text.toString().trim()
@@ -32,6 +32,7 @@ object StationDialog {
                     android.net.Uri.parse(url).host ?: url
                 }
             val logo = binding.stationLogoInput.text.toString().trim()
+            if (existing != null && existing.logo != logo) Logos.forget(existing.id)
             if (existing == null) {
                 Favorites.add(Station(Station.newId(), name, url, logo))
             } else {

@@ -36,7 +36,15 @@ class StationAdapter(
         b.stationName.text = station.name
         b.stationInfo.text = station.info.ifBlank { station.url }
         b.stationInfo.isVisible = true
-        b.stationPlaying.isVisible = station.id == playingId
+        val playing = station.id == playingId
+        b.stationPlaying.isVisible = playing
+        // The playing station's card turns pink, as Bingo marks a called number.
+        val ctx = b.root.context
+        b.root.setCardBackgroundColor(ctx.getColor(if (playing) R.color.pink else R.color.card))
+        b.stationName.setTextColor(ctx.getColor(if (playing) R.color.on_pink else R.color.ink))
+        b.stationInfo.setTextColor(ctx.getColor(if (playing) R.color.on_pink else R.color.ink_soft))
+        b.stationButton.iconTint =
+            android.content.res.ColorStateList.valueOf(ctx.getColor(if (playing) R.color.on_pink else R.color.ink_soft))
         Logos.load(b.stationLogo, b.stationLetter, station)
         b.root.setOnClickListener {
             val i = holder.bindingAdapterPosition

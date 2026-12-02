@@ -1,13 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    style="?attr/materialCardViewFilledStyle"
+    style="@style/Widget.Radio.Card"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginHorizontal="12dp"
-    android:layout_marginVertical="5dp"
-    app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
-    app:cardCornerRadius="16dp">
+    android:layout_marginHorizontal="16dp"
+    android:layout_marginVertical="4dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -17,8 +15,8 @@
         android:padding="8dp">
 
         <FrameLayout
-            android:layout_width="56dp"
-            android:layout_height="56dp"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
             android:background="@drawable/bg_logo">
 
             <TextView
@@ -27,7 +25,8 @@
                 android:layout_height="match_parent"
                 android:gravity="center"
                 android:textAppearance="?attr/textAppearanceTitleLarge"
-                android:textColor="?attr/colorOnPrimaryContainer" />
+                android:textColor="@color/on_pink"
+                android:textStyle="bold" />
 
             <ImageView
                 android:id="@+id/station_logo"
@@ -52,8 +51,9 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:textAppearance="?attr/textAppearanceTitleMedium"
-                android:textColor="?attr/colorOnSurface" />
+                android:textColor="@color/ink"
+                android:textSize="17sp"
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/station_info"
@@ -61,8 +61,8 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:textAppearance="?attr/textAppearanceBodyMedium"
-                android:textColor="?attr/colorOnSurfaceVariant" />
+                android:textColor="@color/ink_soft"
+                android:textSize="13sp" />
         </LinearLayout>
 
         <ImageView
@@ -73,13 +73,14 @@
             android:importantForAccessibility="no"
             android:src="@drawable/ic_equalizer"
             android:visibility="gone"
-            app:tint="?attr/colorPrimary" />
+            app:tint="@color/on_pink" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/station_button"
-            style="?attr/materialIconButtonStyle"
+            style="@style/Widget.Material3.Button.IconButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            app:icon="@drawable/ic_more" />
+            app:icon="@drawable/ic_more"
+            app:iconTint="@color/ink_soft" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

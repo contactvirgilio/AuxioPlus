@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bingo's ball badge: a card circle around a pink circle. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape android:shape="oval"><solid android:color="@color/card" /></shape></item>
+    <item android:bottom="9dp" android:left="9dp" android:right="9dp" android:top="9dp">
+        <shape android:shape="oval"><solid android:color="@color/pink" /></shape>
+    </item>
+</layer-list>

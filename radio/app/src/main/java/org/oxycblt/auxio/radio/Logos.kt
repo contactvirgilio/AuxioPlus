@@ -20,67 +20,125 @@ import java.util.concurrent.Executors
 import org.json.JSONObject
 
 /**
- * Finds and loads a logo for every station, trying hard before giving up:
+ * Finds a logo for every station as hard as Futebol finds club crests (Apps/Futebol), trying in turn:
  * 1. the logo the directory (or the user) gave,
- * 2. the station's website: its app icon (apple-touch-icon), a large site icon, then its share image,
- * 3. Wikipedia, in the station's own language first (Portuguese, Spanish), then English: the picture
- *    at the top of the station's article, which for radio stations is nearly always the logo.
- * A logo smaller than [GOOD_SIZE] px only counts if nothing better turns up. The address found is
- * remembered, so each station is only looked up once. Until then, or if there's none, the station's
- * first letter shows.
+ * 2. other entries for the same station in the directory, which often have the logo,
+ * 3. the station's website (from the directory, or announced by the stream itself): its app icon
+ *    (apple-touch-icon), a large site icon, then its share image,
+ * 4. Wikipedia, in the station's language first (Portuguese, Spanish), then English, with several
+ *    spellings of the name, including non-free logos (pilicense=any, as Futebol does),
+ * 5. Google's site icon service at 256 px.
+ * A logo under [GOOD_SIZE] px or a wide banner only counts if nothing better turns up.
+ *
+ * As in Futebol: logos are kept on the phone (files/logos), so they show offline; a found logo is
+ * looked up again after 30 days and a clean miss after 3, keeping the old one if that fails; a miss
+ * caused by a network error is tried once more and not remembered; Wikipedia is asked gently (one
+ * request every 350 ms, one retry after a 429).
  */
 object Logos {
     private const val TAG = "Logos"
     private const val GOOD_SIZE = 96
-    private const val UA = "AuxioRadio/1.2 (https://github.com/contactvirgilio/AuxioPlus)"
+    private const val SAVE_SIZE = 192
+    private const val DAY = 86_400_000L
+    private const val UA = "AuxioRadio/1.3 (https://github.com/contactvirgilio/AuxioPlus)"
     private val bitmaps = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
     private val pending = HashSet<String>()
-    private val pool = Executors.newFixedThreadPool(4)
+    private val pool = Executors.newFixedThreadPool(3)
     private val main = Handler(Looper.getMainLooper())
-    private lateinit var found: android.content.SharedPreferences
+    private val lookupError = ThreadLocal<Boolean>()
+    private lateinit var prefs: android.content.SharedPreferences
+    private lateinit var dir: java.io.File
 
     fun init(context: Context) {
-        if (!::found.isInitialized) found = context.getSharedPreferences("logos", Context.MODE_PRIVATE)
+        if (::prefs.isInitialized) return
+        prefs = context.getSharedPreferences("logos2", Context.MODE_PRIVATE)
+        dir = java.io.File(context.filesDir, "logos").apply { mkdirs() }
+    }
+
+    /** Forget a station's logo, so it is looked up again (after its logo address was edited). */
+    fun forget(id: String) {
+        if (!::prefs.isInitialized) return
+        prefs.edit { remove(id).remove("${id}_at") }
+        bitmaps.remove(id)
+        java.io.File(dir, "$id.png").delete()
     }
 
     fun load(image: ImageView, letter: TextView, station: Station) {
         init(image.context)
         letter.text = station.name.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "?"
         (image.parent as? View)?.clipToOutline = true // Rounded corners.
-        val key = station.id + "|" + station.logo
-        image.tag = key
-        val known = found.getString(key, null)
-        val cached = known?.let { bitmaps.get(it) }
+        val id = station.id
+        image.tag = id
+        val cached = bitmaps.get(id)
         show(image, letter, cached)
-        if (cached != null || known == "") return
-        if (!pending.add(key + image.hashCode())) return
-        val size = maxOf(image.layoutParams?.width ?: 0, 160)
-        pool.execute {
-            var url = known
-            var bitmap = url?.let { runCatching { decode(it, size) }.getOrNull() }
-            if (bitmap == null) {
-                val hit = runCatching { find(station, size) }.getOrNull()
-                url = hit?.first
-                bitmap = hit?.second
-            }
-            main.post {
-                pending.remove(key + image.hashCode())
-                found.edit { putString(key, url ?: "") }
-                if (url != null && bitmap != null) {
-                    bitmaps.put(url, bitmap)
-                    // A favourite keeps what was found, so the notification shows it too.
-                    Favorites.byId(station.id)?.let {
-                        if (it.logo != url) {
-                            found.edit { putString(it.id + "|" + url, url) }
-                            Favorites.update(it.copy(logo = url))
-                        }
-                    }
-                }
-                if (image.tag == key) show(image, letter, bitmap)
-            }
+        val known = prefs.getString(id, null)
+        val age = System.currentTimeMillis() - prefs.getLong("${id}_at", 0)
+        val fresh = known != null && age < (if (known.isEmpty()) 3 else 30) * DAY
+        if (cached != null && fresh) return
+        if (!pending.add(id)) {
+            // Already being found: show it when it arrives.
+            waiting.getOrPut(id) { ArrayList() }.add(image to letter)
+            return
         }
+        waiting.getOrPut(id) { ArrayList() }.add(image to letter)
+        pool.execute {
+            val file = java.io.File(dir, "$id.png")
+            // What's on the phone shows straight away, even offline.
+            var bitmap = if (file.exists()) BitmapFactory.decodeFile(file.path) else null
+            if (bitmap != null) post(id, bitmap)
+            if (bitmap == null || !fresh) {
+                var hit: Pair<String, Bitmap>? = null
+                var errored = false
+                for (attempt in 0 until 2) {
+                    if (attempt > 0) Thread.sleep(12_000)
+                    lookupError.set(false)
+                    hit = runCatching { find(station) }.getOrNull()
+                    errored = lookupError.get() == true
+                    if (hit != null || !errored) break // A clean miss is final; an error gets one more try.
+                }
+                val now = System.currentTimeMillis()
+                when {
+                    hit != null -> {
+                        val url = hit.first
+                        val saved = scale(hit.second)
+                        bitmap = saved
+                        runCatching { file.outputStream().use { saved.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+                        prefs.edit { putString(id, url).putLong("${id}_at", now) }
+                        main.post { keepForFavorite(station, url) }
+                    }
+                    // Nothing new: keep the old logo and ask again next month.
+                    bitmap != null -> prefs.edit { putLong("${id}_at", now) }
+                    // A miss from an error is not remembered.
+                    !errored -> prefs.edit { putString(id, "").putLong("${id}_at", now) }
+                }
+                Log.i(TAG, "logo for ${station.name}: ${hit?.first ?: "none"}${if (errored) " (error)" else ""}")
+            }
+            post(id, bitmap)
+        }
+    }
+
+    private val waiting = HashMap<String, ArrayList<Pair<ImageView, TextView>>>()
+
+    private fun post(id: String, bitmap: Bitmap?) {
+        main.post {
+            if (bitmap != null) bitmaps.put(id, bitmap)
+            pending.remove(id)
+            waiting.remove(id)?.forEach { (image, letter) -> if (image.tag == id) show(image, letter, bitmap) }
+        }
+    }
+
+    /** A favourite keeps the address found, so the notification shows the logo too. */
+    private fun keepForFavorite(station: Station, url: String) {
+        Favorites.byId(station.id)?.let { if (it.logo != url) Favorites.update(it.copy(logo = url)) }
+    }
+
+    private fun scale(b: Bitmap): Bitmap {
+        val big = maxOf(b.width, b.height)
+        if (big <= SAVE_SIZE) return b
+        val f = SAVE_SIZE.toFloat() / big
+        return Bitmap.createScaledBitmap(b, (b.width * f).toInt().coerceAtLeast(1), (b.height * f).toInt().coerceAtLeast(1), true)
     }
 
     private fun show(image: ImageView, letter: TextView, bitmap: Bitmap?) {
@@ -90,9 +148,10 @@ object Logos {
     }
 
     /** Try every source in turn. Returns the address and the picture. */
-    private fun find(station: Station, size: Int): Pair<String, Bitmap>? {
+    private fun find(station: Station): Pair<String, Bitmap>? {
         var small: Pair<String, Bitmap>? = null
         val tried = HashSet<String>()
+        val size = SAVE_SIZE
         fun attempt(url: String?): Pair<String, Bitmap>? {
             if (url.isNullOrBlank() || !url.startsWith("http") || !tried.add(url)) return null
             val bitmap = runCatching { decode(url, size) }.getOrNull() ?: return null
@@ -103,12 +162,75 @@ object Logos {
             return null
         }
         attempt(station.logo)?.let { return it }
-        for (url in fromWebsite(station.homepage)) attempt(url)?.let { return it }
+        val twins = fromDirectory(station)
+        for (url in twins.first) attempt(url)?.let { return it }
+        val sites = LinkedHashSet<String>()
+        if (station.homepage.startsWith("http")) sites.add(station.homepage)
+        sites.addAll(twins.second)
+        if (sites.isEmpty()) streamWebsite(station.url)?.let(sites::add)
+        for (site in sites) for (url in fromWebsite(site)) attempt(url)?.let { return it }
         for (lang in languages(station.country)) {
             for (url in fromWikipedia(station.name, lang)) attempt(url)?.let { return it }
         }
+        for (site in sites) {
+            val host = runCatching { URL(site).host }.getOrNull() ?: continue
+            attempt("https://www.google.com/s2/favicons?domain=$host&sz=256")?.let { return it }
+        }
         return small
     }
+
+    /**
+     * Other entries for the same station in the directory (it has many duplicates): their logos,
+     * and their websites.
+     */
+    private fun fromDirectory(station: Station): Pair<List<String>, List<String>> {
+        val name = cleanName(station.name)
+        if (name.length < 2) return emptyList<String>() to emptyList()
+        return try {
+            val json = text(
+                "https://all.api.radio-browser.info/json/stations/byname/" +
+                    URLEncoder.encode(name, "UTF-8").replace("+", "%20") +
+                    "?hidebroken=true&order=clickcount&reverse=true&limit=25",
+                2 * 1024 * 1024,
+            )
+            val array = org.json.JSONArray(json)
+            val want = plain(name)
+            val logos = ArrayList<String>()
+            val sites = ArrayList<String>()
+            for (i in 0 until array.length()) {
+                val o = array.getJSONObject(i)
+                if (plain(cleanName(o.optString("name"))) != want) continue
+                if (station.country.isNotBlank() && o.optString("countrycode").isNotBlank() &&
+                    !o.optString("countrycode").equals(station.country, true)) continue
+                o.optString("favicon").takeIf { it.startsWith("http") }?.let(logos::add)
+                o.optString("homepage").takeIf { it.startsWith("http") }?.let(sites::add)
+            }
+            logos.distinct() to sites.distinct()
+        } catch (e: Exception) {
+            Log.w(TAG, "directory ${station.name}: $e")
+            lookupError.set(true)
+            emptyList<String>() to emptyList()
+        }
+    }
+
+    /** Streams announce their website in an "icy-url" header; ask without downloading any audio. */
+    private fun streamWebsite(stream: String): String? =
+        try {
+            val c = URL(stream).openConnection() as HttpURLConnection
+            c.connectTimeout = 6000
+            c.readTimeout = 6000
+            c.setRequestProperty("User-Agent", UA)
+            c.setRequestProperty("Icy-MetaData", "1")
+            try {
+                c.responseCode
+                c.getHeaderField("icy-url")?.trim()?.let { if (it.startsWith("http")) it else "http://$it" }
+                    ?.takeIf { it.length > 10 }
+            } finally {
+                c.disconnect()
+            }
+        } catch (e: Exception) {
+            null
+        }
 
     // ---- The station's website ----
 
@@ -122,7 +244,12 @@ object Logos {
     private fun fromWebsite(homepage: String): List<String> {
         if (!homepage.startsWith("http")) return emptyList()
         val base = runCatching { URL(homepage) }.getOrNull() ?: return emptyList()
-        val html = runCatching { text(homepage, 512 * 1024) }.getOrNull() ?: ""
+        val html =
+            try {
+                text(homepage, 512 * 1024)
+            } catch (e: Exception) {
+                ""
+            }
         val touch = ArrayList<String>()
         val icons = ArrayList<Pair<Int, String>>()
         val shares = ArrayList<String>()
@@ -177,34 +304,70 @@ object Logos {
     private fun plain(s: String) =
         Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase()
 
+    /** The ways a station is written, to search with: "Rádio Comercial" also as "Comercial". */
+    private fun spellings(name: String): List<String> {
+        val clean = cleanName(name)
+        val bare =
+            clean.replace(Regex("(?i)\\b(r[aá]dio|radio|emisora|fm|am|online|web)\\b"), " ")
+                .replace(Regex("\\s+"), " ").trim()
+        return listOf(clean, bare).filter { it.length >= 2 }.distinct()
+    }
+
     /** Pictures from the best matching articles, best first. */
     private fun fromWikipedia(name: String, lang: String): List<String> {
-        val clean = cleanName(name)
-        // Every meaningful word of the name has to be in the article's title.
-        val words =
-            plain(clean).split(Regex("[^a-z0-9]+")).filter {
-                it.length >= 2 && it !in setOf("radio", "fm", "am", "the", "la", "el", "de", "da", "do", "of")
+        val hint = when (lang) { "pt" -> "rádio"; "es" -> "emisora radio"; else -> "radio station" }
+        val out = LinkedHashSet<String>()
+        for (spelling in spellings(name)) {
+            // Every meaningful word of the name has to be in the article's title.
+            val words =
+                plain(spelling).split(Regex("[^a-z0-9]+")).filter {
+                    it.length >= 2 && it !in setOf("radio", "fm", "am", "the", "la", "el", "de", "da", "do", "of")
+                }
+            if (words.isEmpty()) continue
+            for (query in listOf("$spelling $hint", spelling)) {
+                val api =
+                    "https://$lang.wikipedia.org/w/api.php?action=query&format=json&redirects=1" +
+                        "&generator=search&gsrlimit=6&gsrsearch=" + URLEncoder.encode(query, "UTF-8") +
+                        "&prop=pageimages&piprop=thumbnail&pithumbsize=320&pilicense=any"
+                try {
+                    val pages = JSONObject(wikiGet(api)).optJSONObject("query")?.optJSONObject("pages") ?: continue
+                    val hits = ArrayList<Pair<Int, String>>()
+                    for (id in pages.keys()) {
+                        val page = pages.getJSONObject(id)
+                        val thumb = page.optJSONObject("thumbnail")?.optString("source") ?: continue
+                        if (words.all { it in plain(page.optString("title")) }) hits.add(page.optInt("index", 99) to thumb)
+                    }
+                    hits.sortedBy { it.first }.forEach { out.add(it.second) }
+                    if (out.isNotEmpty()) return out.toList()
+                } catch (e: Exception) {
+                    Log.w(TAG, "wikipedia $lang $query: $e")
+                    lookupError.set(true)
+                }
             }
-        if (words.isEmpty()) return emptyList()
-        val query = URLEncoder.encode("$clean radio", "UTF-8")
-        val api =
-            "https://$lang.wikipedia.org/w/api.php?action=query&format=json&generator=search" +
-                "&gsrsearch=$query&gsrlimit=6&prop=pageimages&piprop=thumbnail&pithumbsize=320&redirects=1"
-        return try {
-            val pages = JSONObject(text(api, 256 * 1024)).optJSONObject("query")?.optJSONObject("pages")
-                ?: return emptyList()
-            val hits = ArrayList<Pair<Int, String>>()
-            for (id in pages.keys()) {
-                val page = pages.getJSONObject(id)
-                val thumb = page.optJSONObject("thumbnail")?.optString("source") ?: continue
-                val title = plain(page.optString("title"))
-                if (words.all { it in title }) hits.add(page.optInt("index", 99) to thumb)
-            }
-            hits.sortedBy { it.first }.map { it.second }
-        } catch (e: Exception) {
-            Log.w(TAG, "wikipedia $lang $name: $e")
-            emptyList()
         }
+        return out.toList()
+    }
+
+    private val pace = Any()
+    private var wikiAt = 0L
+
+    /** Wikipedia gets one request every 350 ms, and one more try after "too many requests". */
+    private fun wikiGet(url: String): String {
+        repeat(2) { attempt ->
+            synchronized(pace) {
+                val now = System.currentTimeMillis()
+                val at = maxOf(now, wikiAt + 350)
+                wikiAt = at
+                if (at > now) Thread.sleep(at - now)
+            }
+            try {
+                return text(url, 256 * 1024)
+            } catch (e: Exception) {
+                if (attempt > 0 || "429" !in e.message.orEmpty()) throw e
+                Thread.sleep(4000)
+            }
+        }
+        error("unreachable")
     }
 
     // ---- Network ----
