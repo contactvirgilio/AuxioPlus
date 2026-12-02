@@ -75,12 +75,18 @@ class MainActivity : AppCompatActivity() {
                 // The favourites listener below refreshes the hearts.
                 onButton = { station, _ -> Favorites.toggle(station) },
             )
+        // Keep the scroll position through day/night: wait for the list before restoring it.
+        favoritesAdapter.stateRestorationPolicy = RecyclerView.Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY
+        searchAdapter.stateRestorationPolicy = RecyclerView.Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY
         binding.favoritesList.adapter = favoritesAdapter
         binding.searchList.adapter = searchAdapter
         reorderHelper.attachToRecyclerView(binding.favoritesList)
 
 
-        binding.searchInput.doAfterTextChanged { scheduleSearch(it?.toString().orEmpty(), DEBOUNCE_MS) }
+        // Only search from Procurar; this also runs when the text comes back after day/night.
+        binding.searchInput.doAfterTextChanged {
+            if (!favoritesTab) scheduleSearch(it?.toString().orEmpty(), DEBOUNCE_MS)
+        }
         binding.searchInput.setOnEditorActionListener { _, action, _ ->
             if (action == EditorInfo.IME_ACTION_SEARCH) {
                 scheduleSearch(binding.searchInput.text.toString(), 0, force = true)
