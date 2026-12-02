@@ -42,8 +42,13 @@ object RadioBrowser {
                     if (url.isBlank() || !seen.add(url)) continue
                     val codec = o.optString("codec").takeIf { it.isNotBlank() && it != "UNKNOWN" }
                     val bitrate = o.optInt("bitrate").takeIf { it > 0 }?.let { "${it}k" }
+                    // Country names in Portuguese, from the code ("ES" → "Espanha").
+                    val code = o.optString("countrycode")
+                    val country =
+                        if (code.length == 2) java.util.Locale("", code).getDisplayCountry(PT).ifBlank { o.optString("country") }
+                        else o.optString("country")
                     val place =
-                        listOf(o.optString("state"), o.optString("country"))
+                        listOf(o.optString("state"), country)
                             .filter { it.isNotBlank() }
                             .joinToString(", ")
                     val quality = listOfNotNull(codec, bitrate).joinToString(" ")
@@ -102,6 +107,8 @@ object RadioBrowser {
         }
         return out.toByteArray()
     }
+
+    private val PT = java.util.Locale("pt", "PT")
 
     const val USER_AGENT = "AuxioRadio/1.2 (https://github.com/contactvirgilio/AuxioPlus)"
 }

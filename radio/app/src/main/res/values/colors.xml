@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Bingo's colours (Apps/Bingo): soft pink day, deep plum night, pink highlight. -->
+<!-- Bingo's colours (Apps/Bingo): soft pink day, deep plum night; highlights purple (owner, 2026-12-02).
+     The names stay "pink" so the code doesn't change. -->
 <resources>
     <color name="bg">#FFF7FA</color>
     <color name="card">#FFFFFF</color>
     <color name="ink">#2A1E25</color>
     <color name="ink_soft">#A62A1E25</color>
-    <color name="pink">#F0A4C9</color>
-    <color name="pink_halo">#59F0A4C9</color>
-    <color name="on_pink">#3A1028</color>
+    <color name="pink">#B99CF2</color>
+    <color name="pink_halo">#59B99CF2</color>
+    <color name="on_pink">#24104A</color>
     <color name="line">#1F2A1E25</color>
 </resources>

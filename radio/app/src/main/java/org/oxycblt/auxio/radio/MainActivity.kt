@@ -53,11 +53,10 @@ class MainActivity : AppCompatActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
-            v.updatePadding(left = bars.left, top = bars.top, right = bars.right)
-            binding.bar.updatePadding(bottom = bars.bottom + (10 * resources.displayMetrics.density).toInt())
+            // The whole page sits above the navigation bar (or the keyboard), so the tiles are never cut.
+            v.updatePadding(left = bars.left, top = bars.top, right = bars.right, bottom = maxOf(bars.bottom, ime.bottom))
             // With the keyboard up, the bottom bar hides behind it and the list ends at its top.
             binding.bar.isVisible = ime.bottom == 0
-            v.updatePadding(bottom = if (ime.bottom > 0) ime.bottom else 0)
             insets
         }
 

@@ -26,16 +26,20 @@ object Tiles {
 
     fun color(station: Station): Int = colors[Math.floorMod(station.id.hashCode(), colors.size)]
 
-    /** "Rádio Comercial" → "RC", "Correio da Manhã Rádio" → "CM", "RFM" → "RFM", "Observador" → "O". */
+    /**
+     * "Rádio Comercial" → "RC", "Correio da Manhã Rádio" → "CM", "CMR - Correio da Manhã" → "CMR",
+     * "RFM" → "RFM", "Cadena 100" → "C100", "Observador" → "O".
+     */
     fun initials(name: String): String {
         val words = name.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
         if (words.isEmpty()) return "?"
-        if (words.size == 1) {
-            val w = words[0]
-            return if (w.length <= 3 && w == w.uppercase()) w else w.take(1).uppercase()
-        }
+        // A name that starts with an abbreviation in capitals uses it.
+        val first = words[0]
+        if (first.length in 2..4 && first.all { it.isLetter() } && first == first.uppercase()) return first
+        if (words.size == 1) return first.take(1).uppercase()
         val big = words.filter { it.lowercase() !in small }.ifEmpty { words }
-        return big.take(2).joinToString("") { it.take(1).uppercase() }
+        // Numbers stay whole.
+        return big.take(2).joinToString("") { w -> if (w.all { it.isDigit() }) w.take(3) else w.take(1).uppercase() }
     }
 
     /** Make [view] the station's tile. */
@@ -43,7 +47,7 @@ object Tiles {
         val text = initials(station.name)
         view.text = text
         view.setTextColor(Color.WHITE)
-        view.textSize = if (text.length > 2) 15f else 20f
+        view.textSize = when (text.length) { 1, 2 -> 20f; 3 -> 16f; else -> 13f }
         val radius = 12f * view.resources.displayMetrics.density
         view.background = GradientDrawable().apply {
             cornerRadius = radius
@@ -63,7 +67,7 @@ object Tiles {
         paint.color = Color.WHITE
         paint.typeface = Typeface.DEFAULT_BOLD
         paint.textAlign = Paint.Align.CENTER
-        paint.textSize = if (text.length > 2) 84f else 112f
+        paint.textSize = when (text.length) { 1, 2 -> 112f; 3 -> 88f; else -> 70f }
         canvas.drawText(text, size / 2f, size / 2f - (paint.descent() + paint.ascent()) / 2, paint)
         return ByteArrayOutputStream().use {
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
