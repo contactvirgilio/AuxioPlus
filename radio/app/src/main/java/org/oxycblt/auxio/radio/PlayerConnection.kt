@@ -91,7 +91,6 @@ class PlayerConnection(
             id = item.mediaId,
             name = name.toString(),
             url = item.requestMetadata.mediaUri?.toString() ?: item.localConfiguration?.uri?.toString().orEmpty(),
-            logo = item.mediaMetadata.artworkUri?.toString().orEmpty(),
         )
     }
 }

@@ -17,7 +17,6 @@
     <string name="lbl_unfavorite">Remover dos favoritos</string>
     <string name="lbl_name">Nome</string>
     <string name="lbl_stream_url">Endereço da emissão</string>
-    <string name="lbl_logo_url">Endereço do logótipo (opcional)</string>
     <string name="lbl_search_hint">Procurar rádios</string>
     <string name="lbl_all_countries">Todos os países</string>
     <string name="lbl_portugal">Portugal</string>

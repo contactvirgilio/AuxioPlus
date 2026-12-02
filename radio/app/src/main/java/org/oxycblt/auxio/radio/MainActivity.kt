@@ -237,7 +237,7 @@ class MainActivity : AppCompatActivity() {
         val station = player.currentStation() ?: return
         binding.miniName.text = station.name
         binding.miniStatus.text = c.statusText(this)
-        Logos.load(binding.miniLogo, binding.miniLetter, station)
+        Tiles.bind(binding.miniLetter, station)
         val playing = c.playWhenReady && c.playerError == null
         binding.miniPlay.setImageResource(if (playing) R.drawable.ic_stop else R.drawable.ic_play)
         binding.miniPlay.contentDescription =

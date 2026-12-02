@@ -38,7 +38,8 @@ data class Station(
                     // The stream's own song titles fill in the title as they arrive.
                     .setArtist(name)
                     .setStation(name)
-                    .setArtworkUri(logo.takeIf { it.isNotBlank() }?.let(Uri::parse))
+                    // No logos: the station's initials tile, as in the app.
+                    .setArtworkData(Tiles.artwork(this), MediaMetadata.PICTURE_TYPE_FRONT_COVER)
                     .setIsPlayable(true)
                     .setIsBrowsable(false)
                     .build()

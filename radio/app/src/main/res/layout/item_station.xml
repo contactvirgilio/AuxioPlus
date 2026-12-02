@@ -17,7 +17,7 @@
         <FrameLayout
             android:layout_width="52dp"
             android:layout_height="52dp"
-            android:background="@drawable/bg_logo">
+            >
 
             <TextView
                 android:id="@+id/station_letter"
@@ -27,15 +27,6 @@
                 android:textAppearance="?attr/textAppearanceTitleLarge"
                 android:textColor="@color/on_pink"
                 android:textStyle="bold" />
-
-            <ImageView
-                android:id="@+id/station_logo"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:background="#FFFFFF"
-                android:importantForAccessibility="no"
-                android:scaleType="fitCenter"
-                android:visibility="gone" />
         </FrameLayout>
 
         <LinearLayout

@@ -12,7 +12,6 @@ object StationDialog {
         existing?.let {
             binding.stationNameInput.setText(it.name)
             binding.stationUrlInput.setText(it.url)
-            binding.stationLogoInput.setText(it.logo)
         }
         val dialog =
             MaterialAlertDialogBuilder(activity)
@@ -31,12 +30,10 @@ object StationDialog {
                 binding.stationNameInput.text.toString().trim().ifBlank {
                     android.net.Uri.parse(url).host ?: url
                 }
-            val logo = binding.stationLogoInput.text.toString().trim()
-            if (existing != null && existing.logo != logo) Logos.forget(existing.id)
             if (existing == null) {
-                Favorites.add(Station(Station.newId(), name, url, logo))
+                Favorites.add(Station(Station.newId(), name, url))
             } else {
-                Favorites.update(existing.copy(name = name, url = url, logo = logo))
+                Favorites.update(existing.copy(name = name, url = url))
             }
             dialog.dismiss()
         }

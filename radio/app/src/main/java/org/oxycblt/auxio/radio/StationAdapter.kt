@@ -45,7 +45,7 @@ class StationAdapter(
         b.stationInfo.setTextColor(ctx.getColor(if (playing) R.color.on_pink else R.color.ink_soft))
         b.stationButton.iconTint =
             android.content.res.ColorStateList.valueOf(ctx.getColor(if (playing) R.color.on_pink else R.color.ink_soft))
-        Logos.load(b.stationLogo, b.stationLetter, station)
+        Tiles.bind(b.stationLetter, station)
         b.root.setOnClickListener {
             val i = holder.bindingAdapterPosition
             if (i != RecyclerView.NO_POSITION) onClick(getItem(i), i)
