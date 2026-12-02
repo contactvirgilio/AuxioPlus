@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Bingo's call button: pink circle with a soft 7dp pink halo. -->
+<!-- Bingo's call button: pink circle with a soft 6dp pink halo. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item><shape android:shape="oval"><solid android:color="@color/pink_halo" /></shape></item>
-    <item android:bottom="7dp" android:left="7dp" android:right="7dp" android:top="7dp">
+    <item android:bottom="6dp" android:left="6dp" android:right="6dp" android:top="6dp">
         <ripple android:color="#33FFFFFF">
             <item><shape android:shape="oval"><solid android:color="@color/pink" /></shape></item>
         </ripple>

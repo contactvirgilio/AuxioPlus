@@ -159,6 +159,7 @@ class MainActivity : AppCompatActivity() {
         binding.searchBar.isVisible = !favorites
         binding.countryBar.isVisible = !favorites
         binding.searchList.isVisible = !favorites
+        binding.listHeading.isVisible = !favorites && !searchError && searchAdapter.itemCount > 0
         binding.searchEmpty.isVisible = !favorites && searchError
         if (favorites) {
             hideKeyboard()
@@ -176,8 +177,11 @@ class MainActivity : AppCompatActivity() {
                 delay(delayMs)
                 binding.searchProgress.isVisible = true
                 try {
-                    val results = RadioBrowser.search(query, country)
+                    val c = country
+                    val top = query.isBlank() && Top15.has(c)
+                    val results = if (top) Top15.get(c!!) else RadioBrowser.search(query, c)
                     searchError = false
+                    showHeading(query.isBlank(), top, results.size)
                     searchAdapter.submitList(results) { binding.searchList.scrollToPosition(0) }
                     binding.searchEmpty.setText(R.string.lng_no_results)
                     binding.searchEmpty.isVisible = results.isEmpty() && !isFavoritesTab()
@@ -186,12 +190,49 @@ class MainActivity : AppCompatActivity() {
                 } catch (e: Exception) {
                     searchError = true
                     lastQuery = null // Allow the same search again.
+                    binding.listHeading.isVisible = false
                     binding.searchEmpty.setText(R.string.lng_search_failed)
                     binding.searchEmpty.isVisible = !isFavoritesTab()
                 } finally {
                     binding.searchProgress.isVisible = false
                 }
             }
+    }
+
+    /**
+     * Futebol's section pill over the results: what the list is, in a pastel pill with dark ink,
+     * and a quiet label beside it. Green for Portugal, peach for Spain, blue for everywhere.
+     */
+    private fun showHeading(blank: Boolean, top: Boolean, count: Int) {
+        val colour =
+            getColor(
+                when (country) {
+                    "PT" -> R.color.pastel_pt
+                    "ES" -> R.color.pastel_es
+                    else -> R.color.pastel_all
+                }
+            )
+        val where =
+            getString(
+                when (country) {
+                    "PT" -> R.string.lbl_portugal
+                    "ES" -> R.string.lbl_spain
+                    else -> R.string.lbl_all_countries
+                }
+            )
+        binding.headingPill.text =
+            getString(
+                when {
+                    top -> R.string.lbl_top15
+                    blank -> R.string.lbl_most_played
+                    else -> R.string.lbl_results
+                }
+            )
+        binding.headingPill.background = Pills.fill(this, colour)
+        binding.headingSub.text =
+            if (blank) where.uppercase()
+            else resources.getQuantityString(R.plurals.lbl_stations, count, count).uppercase()
+        binding.listHeading.isVisible = !favoritesTab && count > 0
     }
 
     private fun hideKeyboard() {

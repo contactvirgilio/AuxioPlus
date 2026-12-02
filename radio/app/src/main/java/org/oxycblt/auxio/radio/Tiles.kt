@@ -47,7 +47,7 @@ object Tiles {
         val text = initials(station.name)
         view.text = text
         view.setTextColor(Color.WHITE)
-        view.textSize = when (text.length) { 1, 2 -> 20f; 3 -> 16f; else -> 13f }
+        view.textSize = when (text.length) { 1, 2 -> 18f; 3 -> 15f; else -> 12f }
         val radius = 12f * view.resources.displayMetrics.density
         view.background = GradientDrawable().apply {
             cornerRadius = radius

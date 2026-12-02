@@ -10,4 +10,12 @@
     <color name="pink_halo">#59B99CF2</color>
     <color name="on_pink">#24104A</color>
     <color name="line">#1F2A1E25</color>
+    <!-- Futebol's pills: title in soft lemon, section pills in pastels, all with dark ink. -->
+    <color name="pill_title">#F3E08A</color>
+    <color name="pill_ink">#241A22</color>
+    <color name="pastel_pt">#9FE3BE</color>
+    <color name="pastel_es">#FFC29E</color>
+    <color name="pastel_all">#9EC5FF</color>
+    <color name="ring">#EFD9E4</color>
+    <color name="quiet">#802A1E25</color>
 </resources>

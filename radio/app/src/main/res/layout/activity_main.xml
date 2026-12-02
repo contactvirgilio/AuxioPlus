@@ -14,20 +14,29 @@
         android:clipToPadding="false"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="16dp"
-        android:paddingTop="12dp"
-        android:paddingBottom="10dp">
+        android:paddingHorizontal="12dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp">
 
-        <TextView
-            android:id="@+id/title"
+        <!-- Futebol's title pill: soft lemon, dark ink. -->
+        <FrameLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="@color/ink"
-            android:textSize="24sp"
-            android:textStyle="bold" />
+            android:layout_weight="1">
+
+            <TextView
+                android:id="@+id/title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_title_pill"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="8dp"
+                android:textColor="@color/pill_ink"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+        </FrameLayout>
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/tile_favorites"
@@ -115,8 +124,8 @@
         style="?attr/textInputFilledStyle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginHorizontal="16dp"
-        android:layout_marginBottom="6dp"
+        android:layout_marginHorizontal="12dp"
+        android:layout_marginBottom="4dp"
         android:visibility="gone"
         app:boxBackgroundColor="@color/card"
         app:boxCornerRadiusBottomEnd="16dp"
@@ -137,7 +146,7 @@
             android:imeOptions="actionSearch"
             android:inputType="text"
             android:maxLines="1"
-            android:paddingVertical="14dp"
+            android:paddingVertical="10dp"
             android:textStyle="bold" />
     </com.google.android.material.textfield.TextInputLayout>
     <HorizontalScrollView
@@ -151,7 +160,7 @@
             android:id="@+id/country_chips"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:paddingHorizontal="16dp"
+            android:paddingHorizontal="12dp"
             app:checkedChip="@+id/chip_all"
             app:selectionRequired="true"
             app:singleLine="true"
@@ -180,6 +189,40 @@
         </com.google.android.material.chip.ChipGroup>
     </HorizontalScrollView>
 
+    <!-- Futebol's section pill over the search results. -->
+    <LinearLayout
+        android:id="@+id/list_heading"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="14dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="2dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/heading_pill"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:letterSpacing="0.08"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="4dp"
+            android:textColor="@color/pill_ink"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/heading_sub"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:letterSpacing="0.1"
+            android:textColor="@color/quiet"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -200,7 +243,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:paddingVertical="4dp"
+            android:paddingVertical="2dp"
             app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
 
         <androidx.recyclerview.widget.RecyclerView
@@ -242,9 +285,9 @@
         style="@style/Widget.Radio.Card"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginHorizontal="16dp"
-        android:layout_marginTop="8dp"
-        android:layout_marginBottom="12dp"
+        android:layout_marginHorizontal="12dp"
+        android:layout_marginTop="6dp"
+        android:layout_marginBottom="10dp"
         android:clickable="true"
         android:focusable="true"
         android:visibility="gone"
@@ -255,13 +298,12 @@
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="12dp"
-            android:paddingEnd="4dp">
+            android:paddingStart="10dp"
+            android:paddingEnd="2dp">
 
             <FrameLayout
-                android:layout_width="52dp"
-                android:layout_height="52dp"
-                >
+                android:layout_width="46dp"
+                android:layout_height="46dp">
 
                 <TextView
                     android:id="@+id/mini_letter"
@@ -287,7 +329,7 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:textColor="@color/ink"
-                    android:textSize="17sp"
+                    android:textSize="16sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -302,9 +344,9 @@
 
             <ImageButton
                 android:id="@+id/mini_play"
-                android:layout_width="86dp"
-                android:layout_height="86dp"
-                android:layout_margin="4dp"
+                android:layout_width="74dp"
+                android:layout_height="74dp"
+                android:layout_margin="2dp"
                 android:background="@drawable/bg_halo"
                 android:scaleType="center"
                 android:src="@drawable/ic_play"

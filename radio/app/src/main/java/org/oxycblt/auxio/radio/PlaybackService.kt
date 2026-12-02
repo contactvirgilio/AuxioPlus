@@ -82,8 +82,11 @@ class PlaybackService : MediaSessionService() {
                     if (retries++ < MAX_RETRIES) {
                         handler.postDelayed(
                             {
-                                player.prepare()
-                                player.play()
+                                // Not if the listener stopped or another station started meanwhile.
+                                if (player.playWhenReady && player.playerError != null) {
+                                    player.prepare()
+                                    player.play()
+                                }
                             },
                             RETRY_DELAY_MS * retries,
                         )

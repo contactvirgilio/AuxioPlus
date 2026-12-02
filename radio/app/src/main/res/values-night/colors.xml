@@ -6,4 +6,6 @@
     <color name="ink_soft">#A6F6EAF1</color>
     <color name="pink_halo">#59B99CF2</color>
     <color name="line">#26F6EAF1</color>
+    <color name="ring">#3A3238</color>
+    <color name="quiet">#80FFFFFF</color>
 </resources>

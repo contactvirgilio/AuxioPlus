@@ -9,8 +9,8 @@ android {
 
     defaultConfig {
         applicationId namespace
-        versionName "1.5.0"
-        versionCode 8
+        versionName "1.6.0"
+        versionCode 9
 
         minSdk 26
         compileSdk 36
