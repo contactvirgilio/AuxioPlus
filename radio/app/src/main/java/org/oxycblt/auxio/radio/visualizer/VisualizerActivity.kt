@@ -15,18 +15,23 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import java.text.SimpleDateFormat
+import java.util.Date
+import androidx.core.view.isVisible
 import org.oxycblt.auxio.radio.Favorites
+import org.oxycblt.auxio.radio.NowPlaying
 import org.oxycblt.auxio.radio.PlayerConnection
 import org.oxycblt.auxio.radio.R
 import org.oxycblt.auxio.radio.databinding.ActivityVisualizerBinding
 
 /**
- * The speaker grille visualizer on the whole screen, with no text and no buttons: the back gesture
- * leaves it. Only the middle of the screen (between the top
+ * The speaker grille visualizer on the whole screen, with the time of day at the top and AuxioPlus's
+ * pill at the bottom (station, and the artist and song when the station says). No buttons: the back
+ * gesture leaves it. Only the middle of the screen (between the top
  * quarter and the bottom fifth) reacts to touch, split in three columns:
- * - Left: double tap for the previous favourite, drag up or down for the brightness.
+ * - Left: double tap for the previous favourite (looping), drag up or down for the brightness.
  * - Middle: tap to play or stop, long press to add or remove the station from favourites.
- * - Right: double tap for the next favourite, drag up or down for the volume.
+ * - Right: double tap for the next favourite (looping), drag up or down for the volume.
  */
 class VisualizerActivity : AppCompatActivity() {
     private lateinit var binding: ActivityVisualizerBinding
@@ -58,7 +63,50 @@ class VisualizerActivity : AppCompatActivity() {
             hide(WindowInsetsCompat.Type.systemBars())
         }
 
-        player = PlayerConnection(this) {}
+        Favorites.init(this)
+        player = PlayerConnection(this) { c ->
+            val station = c.currentMediaItem?.mediaMetadata?.station?.toString()
+            val song = NowPlaying.clean(c.mediaMetadata.title)
+            showPill(listOfNotNull(station, song).joinToString(" – "))
+        }
+    }
+
+    private val clock = Runnable { tick() }
+    private val timeFormat = SimpleDateFormat("HH:mm", PT)
+    private val dateFormat = SimpleDateFormat("EEEE, d MMM", PT)
+
+    override fun onStart() {
+        super.onStart()
+        tick()
+    }
+
+    override fun onStop() {
+        binding.visualizerClock.removeCallbacks(clock)
+        super.onStop()
+    }
+
+    /** Show the time, and wake again at the start of the next minute. */
+    private fun tick() {
+        val now = Date()
+        binding.visualizerClock.text = timeFormat.format(now)
+        binding.visualizerDate.text = dateFormat.format(now).replace("-feira", "").replace(".", "").uppercase(PT)
+        binding.visualizerClock.removeCallbacks(clock)
+        binding.visualizerClock.postDelayed(clock, 60_000L - System.currentTimeMillis() % 60_000L + 50)
+    }
+
+    /**
+     * AuxioPlus's pill: as wide as what it says, up to 85% of the narrow side of the screen. Longer
+     * text ends in "…" (the radio has no scrolling text).
+     */
+    private fun showPill(text: String) {
+        val pill = binding.visualizerPill
+        pill.isVisible = text.isNotBlank()
+        if (text.isBlank() || pill.text.toString() == text) return
+        pill.text = text
+        val metrics = resources.displayMetrics
+        val max = (minOf(metrics.widthPixels, metrics.heightPixels) * PILL_MAX_WIDTH).toInt()
+        val width = (pill.paint.measureText(text) + pill.paddingLeft + pill.paddingRight + 2).toInt()
+        pill.layoutParams = pill.layoutParams.apply { this.width = minOf(width, max) }
     }
 
     private val gestures by lazy {
@@ -87,11 +135,11 @@ class VisualizerActivity : AppCompatActivity() {
                 override fun onDoubleTap(e: MotionEvent): Boolean {
                     when (zone(e.x)) {
                         Zone.LEFT -> {
-                            player.previous()
+                            player.stepFavorite(-1)
                             showMessage(getString(R.string.desc_prev))
                         }
                         Zone.RIGHT -> {
-                            player.next()
+                            player.stepFavorite(1)
                             showMessage(getString(R.string.desc_next))
                         }
                         Zone.MIDDLE -> {}
@@ -200,5 +248,7 @@ class VisualizerActivity : AppCompatActivity() {
         const val BAND_TOP = 0.25f
         const val BAND_BOTTOM = 0.82f
         const val LEVEL_MS = 900L
+        const val PILL_MAX_WIDTH = 0.85f
+        val PT = java.util.Locale("pt", "PT")
     }
 }

@@ -79,6 +79,19 @@ class PlayerConnection(
 
     fun next() = controller?.takeIf { it.hasNextMediaItem() }?.seekToNextMediaItem()
 
+    /**
+     * Move [step] stations through the favourites, looping at the ends, whatever is playing now.
+     * From a station that isn't a favourite, start at the first (or, going back, the last).
+     */
+    fun stepFavorite(step: Int) {
+        val favorites = Favorites.stations.value
+        if (favorites.isEmpty() || controller == null) return
+        val now = currentStation()
+        val i = favorites.indexOfFirst { it.id == now?.id || (now != null && it.url == now.url) }
+        val target = if (i < 0) (if (step > 0) 0 else favorites.size - 1) else Math.floorMod(i + step, favorites.size)
+        play(favorites, target)
+    }
+
     fun previous() = controller?.takeIf { it.hasPreviousMediaItem() }?.seekToPreviousMediaItem()
 
     /** The station that is loaded, as far as the favourites or [fallback] know it. */
