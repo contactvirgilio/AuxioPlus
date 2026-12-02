@@ -40,34 +40,99 @@ object RadioBrowser {
     fun parse(array: JSONArray): List<Station> {
         val seen = HashSet<String>()
         return buildList {
-                for (i in 0 until array.length()) {
-                    val o = array.getJSONObject(i)
-                    val url = o.optString("url_resolved").ifBlank { o.optString("url") }
-                    if (url.isBlank() || !seen.add(url)) continue
-                    val codec = o.optString("codec").takeIf { it.isNotBlank() && it != "UNKNOWN" }
-                    val bitrate = o.optInt("bitrate").takeIf { it > 0 }?.let { "${it}k" }
-                    // Country names in Portuguese, from the code ("ES" → "Espanha").
-                    val code = o.optString("countrycode")
-                    val country =
-                        if (code.length == 2) java.util.Locale("", code).getDisplayCountry(PT).ifBlank { o.optString("country") }
-                        else o.optString("country")
-                    val place =
-                        listOf(o.optString("state"), country)
-                            .filter { it.isNotBlank() }
-                            .joinToString(", ")
-                    val quality = listOfNotNull(codec, bitrate).joinToString(" ")
-                    add(
-                        Station(
-                            id = o.optString("stationuuid").ifBlank { Station.newId() },
-                            name = o.optString("name").trim().ifBlank { url },
-                            url = url,
-                            logo = o.optString("favicon"),
-                            info = listOf(quality, place).filter { it.isNotBlank() }.joinToString(" · "),
-                            homepage = o.optString("homepage"),
-                            country = o.optString("countrycode"),
-                        )
+            for (i in 0 until array.length()) {
+                val o = array.getJSONObject(i)
+                val url = o.optString("url_resolved").ifBlank { o.optString("url") }
+                if (url.isBlank() || !seen.add(url)) continue
+                val codec = o.optString("codec").takeIf { it.isNotBlank() && it != "UNKNOWN" }
+                val bitrate = o.optInt("bitrate").takeIf { it > 0 }?.let { "${it}k" }
+                // Country names in Portuguese, from the code ("ES" → "Espanha").
+                val code = o.optString("countrycode")
+                val country =
+                    if (code.length == 2) java.util.Locale("", code).getDisplayCountry(PT).ifBlank { o.optString("country") }
+                    else o.optString("country")
+                val place =
+                    listOf(o.optString("state"), country)
+                        .filter { it.isNotBlank() }
+                        .joinToString(", ")
+                val quality = listOfNotNull(codec, bitrate).joinToString(" ")
+                add(
+                    Station(
+                        id = o.optString("stationuuid").ifBlank { Station.newId() },
+                        name = o.optString("name").trim().ifBlank { url },
+                        url = url,
+                        logo = o.optString("favicon"),
+                        info = listOf(quality, place).filter { it.isNotBlank() }.joinToString(" · "),
+                        homepage = o.optString("homepage"),
+                        country = o.optString("countrycode"),
                     )
-                }
+                )
             }
         }
+    }
 
+    fun get(path: String): String {
+        var last: Exception? = null
+        for (server in listOf(working) + servers.filter { it != working }) {
+            try {
+                val text = fetchText(server + path)
+                working = server
+                return text
+            } catch (e: Exception) {
+                last = e
+            }
+        }
+        throw last ?: IllegalStateException("No server")
+    }
+
+    fun fetchText(url: String, maxBytes: Int = 24 * 1024 * 1024): String {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        connection.connectTimeout = 8000
+        connection.readTimeout = 10000
+        connection.setRequestProperty("User-Agent", USER_AGENT)
+        try {
+            if (connection.responseCode !in 200..299) error("HTTP ${connection.responseCode}")
+            return connection.inputStream.use { input ->
+                val bytes = input.readNBytesCompat(maxBytes)
+                String(bytes, Charsets.UTF_8)
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        while (out.size() < max) {
+            val n = read(buf, 0, minOf(buf.size, max - out.size()))
+            if (n < 0) break
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray()
+    }
+
+    private val PT = java.util.Locale("pt", "PT")
+
+    const val USER_AGENT = "AuxioRadio/1.2 (https://github.com/contactvirgilio/AuxioPlus)"
+}
+
+/** Turns .pls and .m3u playlist links into the stream they point to. Others pass through. */
+object StreamResolver {
+    suspend fun resolve(url: String): String =
+        withContext(Dispatchers.IO) {
+            val path = url.substringBefore('?').lowercase()
+            if (!path.endsWith(".pls") && !path.endsWith(".m3u")) return@withContext url
+            runCatching {
+                    RadioBrowser.fetchText(url, 64 * 1024)
+                        .lineSequence()
+                        .map { line ->
+                            val t = line.trim()
+                            // .pls lines look like "File1=http://...", .m3u lines are bare URLs.
+                            if (t.startsWith("http")) t else t.substringAfter('=', "").trim()
+                        }
+                        .firstOrNull { it.startsWith("http://") || it.startsWith("https://") }
+                }
+                .getOrNull() ?: url
+        }
+}
