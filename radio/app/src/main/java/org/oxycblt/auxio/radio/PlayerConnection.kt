@@ -97,7 +97,7 @@ class PlayerConnection(
 
 /** A one-line status for the mini player and the full screen pill. */
 fun MediaController.statusText(activity: ComponentActivity): String {
-    val title = mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() }
+    val title = NowPlaying.clean(mediaMetadata.title)
     return when {
         playerError != null -> activity.getString(R.string.lbl_error)
         playbackState == Player.STATE_BUFFERING && playWhenReady ->

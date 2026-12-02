@@ -74,7 +74,7 @@ class PlaybackService : MediaSessionService() {
                 }
 
                 override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) {
-                    NowPlaying.title = mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() }
+                    NowPlaying.title = NowPlaying.clean(mediaMetadata.title)
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
@@ -94,7 +94,17 @@ class PlaybackService : MediaSessionService() {
                 }
             }
         )
-        session = MediaSession.Builder(this, player).setCallback(Callback()).build()
+        // The notification, lock screen and the app all read the song title through this, so a
+        // station that sends code (XML, JSON, links) as its title shows nothing instead.
+        val shown =
+            object : androidx.media3.common.ForwardingPlayer(player) {
+                override fun getMediaMetadata(): androidx.media3.common.MediaMetadata {
+                    val m = super.getMediaMetadata()
+                    if (m.title == null || NowPlaying.clean(m.title) != null) return m
+                    return m.buildUpon().setTitle(null).setDisplayTitle(null).build()
+                }
+            }
+        session = MediaSession.Builder(this, shown).setCallback(Callback()).build()
     }
 
     private inner class Callback : MediaSession.Callback {
@@ -145,4 +155,14 @@ object NowPlaying {
 
     /** What the station says is playing right now, if anything. */
     @Volatile var title: String? = null
+
+    /** A song title worth showing, or null for none, or for code some stations send instead. */
+    fun clean(title: CharSequence?): String? {
+        val t = title?.toString()?.trim().orEmpty()
+        if (t.isEmpty() || t.length > 150) return null
+        if ('<' in t && '>' in t) return null // XML or HTML
+        if (t.startsWith("{") || t.startsWith("[")) return null // JSON
+        if (t.startsWith("http://") || t.startsWith("https://")) return null
+        return t
+    }
 }
