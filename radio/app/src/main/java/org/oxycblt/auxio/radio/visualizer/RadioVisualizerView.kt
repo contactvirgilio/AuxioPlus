@@ -83,16 +83,8 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     private val sparkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
 
 
-    // Palettes: the current one fades into the next.
-    private val current = IntArray(Ramp.SIZE)
-    private val next = IntArray(Ramp.SIZE)
-    private val shown = IntArray(Ramp.SIZE)
-    private var nextPreset: Preset? = null
-    private var paletteReady = false
-    private var paletteStart = 0L
-    private var fadeStart = 0L
-    private var lastSong: String? = null
-    private var lastPaletteNow = 0L
+    // The colours on screen, shared by every visualizer (see SharedPalette).
+    private val shown = SharedPalette.shown
 
     // Sparks for a fresh preset.
     private val random = Random()
@@ -168,7 +160,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         updatePalette()
         // Stopped and settled: draw once more, then look four times a second instead of every frame,
         // so a visualizer left open on a stopped station uses almost no battery.
-        val still = !NowPlaying.isPlaying && fadeStart == 0L && fine.all { it < 0.005f }
+        val still = !NowPlaying.isPlaying && !SharedPalette.fading && fine.all { it < 0.005f }
         if (still) {
             if (!idleDrawn) invalidate()
             idleDrawn = true
@@ -181,35 +173,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     }
 
     private fun updatePalette() {
-        val now = SystemClock.elapsedRealtime()
-        if (!paletteReady) {
-            PaletteMaker.next(current)
-            nextPreset = PaletteMaker.next(next)
-            paletteStart = now
-            lastSong = NowPlaying.title
-            paletteReady = true
-        }
-        // A new song, or a long time on one palette, fades into the next. The timer waits while stopped.
-        val song = NowPlaying.title
-        if (!NowPlaying.isPlaying && lastPaletteNow != 0L) paletteStart += now - lastPaletteNow
-        lastPaletteNow = now
-        if (fadeStart == 0L && (song != lastSong || now - paletteStart >= MAX_PALETTE_MS)) {
-            lastSong = song
-            fadeStart = now
-            nextPreset?.let(::sparkle)
-        }
-        var t = 0f
-        if (fadeStart != 0L) {
-            t = ((now - fadeStart).toFloat() / FADE_MS).coerceIn(0f, 1f)
-            if (t >= 1f) {
-                next.copyInto(current)
-                nextPreset = PaletteMaker.next(next)
-                fadeStart = 0L
-                paletteStart = now
-                t = 0f
-            }
-        }
-        for (i in 0 until Ramp.SIZE) shown[i] = ColorUtils.blendARGB(current[i], next[i], t)
+        SharedPalette.update()?.let(::sparkle)
     }
 
     /** The rarer the preset, the more sparks and the longer they last. */
@@ -227,7 +191,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 
     override fun onDraw(canvas: Canvas) {
         canvas.drawColor(Color.BLACK)
-        if (!paletteReady) return
+        if (!SharedPalette.ready) return
         when (style) {
             VisualizerStyle.MIRROR -> drawMirror(canvas)
             VisualizerStyle.RINGS -> drawRings(canvas)
@@ -332,4 +296,64 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         const val FADE_MS = 1500L
         const val MAX_SPARKS = 120
     }
+}
+
+/**
+ * The palette, kept in one place for the whole app: turning the phone, opening the full screen from
+ * the mini visualizer or coming back carries on with the same colours instead of starting new ones.
+ * The current palette fades into the next on a new song, or after 2.5 minutes of playing.
+ */
+object SharedPalette {
+    private val current = IntArray(Ramp.SIZE)
+    private val next = IntArray(Ramp.SIZE)
+    val shown = IntArray(Ramp.SIZE)
+    private var nextPreset: Preset? = null
+    var ready = false
+        private set
+    private var paletteStart = 0L
+    private var fadeStart = 0L
+    private var lastSong: String? = null
+    private var lastNow = 0L
+
+    val fading
+        get() = fadeStart != 0L
+
+    /** Move the colours on. Returns the preset when a fade into one starts, for its sparkle. */
+    fun update(): Preset? {
+        val now = SystemClock.elapsedRealtime()
+        if (!ready) {
+            PaletteMaker.next(current)
+            nextPreset = PaletteMaker.next(next)
+            paletteStart = now
+            lastSong = NowPlaying.title
+            ready = true
+        }
+        var sparkle: Preset? = null
+        // The timer waits while stopped, and while no visualizer is on screen.
+        val gap = now - lastNow
+        if (lastNow != 0L && (!NowPlaying.isPlaying || gap > 1000L)) paletteStart += gap
+        lastNow = now
+        val song = NowPlaying.title
+        if (fadeStart == 0L && (song != lastSong || now - paletteStart >= MAX_PALETTE_MS)) {
+            lastSong = song
+            fadeStart = now
+            sparkle = nextPreset
+        }
+        var t = 0f
+        if (fadeStart != 0L) {
+            t = ((now - fadeStart).toFloat() / FADE_MS).coerceIn(0f, 1f)
+            if (t >= 1f) {
+                next.copyInto(current)
+                nextPreset = PaletteMaker.next(next)
+                fadeStart = 0L
+                paletteStart = now
+                t = 0f
+            }
+        }
+        for (i in 0 until Ramp.SIZE) shown[i] = ColorUtils.blendARGB(current[i], next[i], t)
+        return sparkle
+    }
+
+    private const val MAX_PALETTE_MS = 150_000L
+    private const val FADE_MS = 1500L
 }

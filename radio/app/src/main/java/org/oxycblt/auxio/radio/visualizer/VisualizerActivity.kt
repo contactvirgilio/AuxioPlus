@@ -119,6 +119,14 @@ class VisualizerActivity : AppCompatActivity() {
      * AuxioPlus's pill: as wide as what it says, up to 85% of the narrow side of the screen. Longer
      * text ends in "…" (the radio has no scrolling text).
      */
+    /** Turning the phone keeps this page (and its colours); only the pill is fitted again. */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val text = binding.visualizerPill.text.toString()
+        binding.visualizerPill.text = ""
+        showPill(text)
+    }
+
     private fun showPill(text: String) {
         val pill = binding.visualizerPill
         pill.isVisible = text.isNotBlank()
