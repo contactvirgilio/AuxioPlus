@@ -47,6 +47,7 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         Favorites.init(this)
+        lifecycleScope.launch { Favorites.addStarters() }
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 

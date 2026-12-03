@@ -84,6 +84,25 @@ object Favorites {
 
     private fun prefs() = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    /**
+     * On a new install, start with the owner's seven Portuguese stations as favourites. Done once:
+     * an install that already has favourites keeps them as they are, and if the directory can't be
+     * reached it tries again next launch.
+     */
+    suspend fun addStarters() {
+        if (prefs().getBoolean(KEY_STARTED, false)) return
+        if (_stations.value.isNotEmpty()) {
+            prefs().edit { putBoolean(KEY_STARTED, true) }
+            return
+        }
+        val found = runCatching { Top15.starters() }.getOrDefault(emptyList())
+        if (found.isEmpty()) return
+        if (_stations.value.isEmpty()) save(found)
+        prefs().edit { putBoolean(KEY_STARTED, true) }
+    }
+
+    private const val KEY_STARTED = "starters_added"
+
     private fun save(list: List<Station>) {
         _stations.value = list
         val array = JSONArray()

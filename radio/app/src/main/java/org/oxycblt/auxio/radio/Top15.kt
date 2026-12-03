@@ -19,7 +19,7 @@ import org.json.JSONArray
  * match in that country is used (an exact name match first).
  */
 object Top15 {
-    private class Entry(val name: String, val query: String)
+    class Entry(val name: String, val query: String)
 
     private val PT =
         listOf(
@@ -59,6 +59,26 @@ object Top15 {
             Entry("Radio Marca", "Radio Marca"),
         )
 
+    /** The favourites a new install starts with (owner's list, 2026-12-03), in this order. */
+    private val STARTERS =
+        listOf(
+            Entry("Rádio Comercial", "Comercial"),
+            Entry("TSF Rádio Notícias", "TSF"),
+            Entry("M80", "M80"),
+            Entry("Mega Hits", "Mega Hits"),
+            Entry("Rádio Observador", "Observador"),
+            Entry("Rádio Renascença", "Renascença"),
+            Entry("CMR - Correio da Manhã Rádio", "Correio da Manh"),
+        )
+
+    /** The starter favourites, looked up in the directory (Portugal). Ones not found are left out. */
+    suspend fun starters(): List<Station> =
+        withContext(Dispatchers.IO) {
+            coroutineScope {
+                STARTERS.map { e -> async { runCatching { find(e, "PT") }.getOrNull() } }.awaitAll()
+            }
+        }.filterNotNull().distinctBy { it.url }
+
     private val cache = HashMap<String, List<Station>>()
 
     fun has(country: String?) = country == "PT" || country == "ES"
@@ -83,7 +103,7 @@ object Top15 {
     private fun plain(s: String) =
         Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase().replace(Regex("[^a-z0-9]+"), "")
 
-    private fun find(e: Entry, country: String): Station? {
+    fun find(e: Entry, country: String): Station? {
         val q = URLEncoder.encode(e.query, "UTF-8")
         val json =
             RadioBrowser.get(
