@@ -22,6 +22,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.guava.future
 import org.oxycblt.auxio.radio.visualizer.VisualizerAudioProcessor
@@ -96,7 +98,7 @@ class PlaybackService : MediaSessionService() {
                     if (mediaItem?.mediaId == triedFor) return
                     tried.clear()
                     triedFor = mediaItem?.mediaId
-                    mediaItem?.localConfiguration?.uri?.toString()?.let(tried::add)
+                    mediaItem?.localConfiguration?.let { tried.add(key(it.uri.toString(), it.mimeType)) }
                 }
 
                 override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) {
@@ -192,19 +194,22 @@ class PlaybackService : MediaSessionService() {
     private fun tryAnotherAddress() {
         val item = player.currentMediaItem ?: return
         val index = player.currentMediaItemIndex
-        val current = item.localConfiguration?.uri?.toString() ?: return
+        val config = item.localConfiguration ?: return
+        val current = config.uri.toString()
         if (triedFor != item.mediaId) {
             tried.clear()
             triedFor = item.mediaId
         }
-        tried.add(current)
+        tried.add(key(current, config.mimeType))
         val original = item.requestMetadata.mediaUri?.toString() ?: current
         scope.launch {
-            val options = (listOf(original) + StreamResolver.fallbacks(item.mediaId, current)).distinct()
+            // Only now, with the link failing: ask its server what it really is (a playlist without
+            // a playlist name, HLS), then the station's other addresses.
+            val options = (listOf(current, original) + StreamResolver.fallbacks(item.mediaId, current)).distinct()
             for (option in options) {
                 val stream = StreamResolver.resolve(option)
-                if (stream.url in tried) continue
-                tried.add(stream.url)
+                // The same address counts as new if the server turned out to send HLS.
+                if (!tried.add(key(stream.url, stream.mimeType))) continue
                 if (!player.playWhenReady || player.currentMediaItem?.mediaId != item.mediaId) return@launch
                 retries = 0
                 player.replaceMediaItem(
@@ -219,6 +224,8 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    private fun key(url: String, mimeType: String?) = url + "|" + mimeType.orEmpty()
+
     /**
      * When a station plays from a different address than the one saved in favourites (it moved), keep
      * the new one, so it works straight away next time.
@@ -227,7 +234,7 @@ class PlaybackService : MediaSessionService() {
         val item = player.currentMediaItem ?: return
         val playing = item.localConfiguration?.uri?.toString() ?: return
         val saved = item.requestMetadata.mediaUri?.toString() ?: return
-        if (playing == saved || playing !in tried || tried.size < 2) return
+        if (playing == saved || tried.size < 2) return
         Favorites.byId(item.mediaId)?.let { if (it.url != playing) Favorites.update(it.copy(url = playing)) }
     }
 
@@ -239,12 +246,17 @@ class PlaybackService : MediaSessionService() {
         ): ListenableFuture<MutableList<MediaItem>> =
             scope.future {
                 retries = 0
+                // Quick: no checking online, so a station starts at once. Only plain playlist links
+                // are opened, all at the same time. The careful checks wait until a link fails.
                 mediaItems
                     .map { item ->
-                        val uri = item.requestMetadata.mediaUri?.toString() ?: item.mediaId
-                        val stream = StreamResolver.resolve(uri)
-                        item.buildUpon().setUri(stream.url).setMimeType(stream.mimeType).build()
+                        async {
+                            val uri = item.requestMetadata.mediaUri?.toString() ?: item.mediaId
+                            val stream = StreamResolver.quick(uri)
+                            item.buildUpon().setUri(stream.url).setMimeType(stream.mimeType).build()
+                        }
                     }
+                    .awaitAll()
                     .toMutableList()
             }
     }

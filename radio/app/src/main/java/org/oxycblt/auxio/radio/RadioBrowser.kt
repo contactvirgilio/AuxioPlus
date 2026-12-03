@@ -132,6 +132,19 @@ object StreamResolver {
     private val audioExt = Regex("\\.(mp3|aac|aacp|m4a|ogg|oga|opus|flac|wav)$")
     private val playlistExt = Regex("\\.(pls|m3u|asx|xspf)$")
 
+    /**
+     * For starting a station: no network at all, except for links that are plainly playlists
+     * (.pls, .m3u, .asx, .xspf), which have to be opened to find the stream. Fast.
+     */
+    suspend fun quick(url: String): Stream {
+        val fixed = fix(url)
+        val path = fixed.substringBefore('?').substringBefore('#').lowercase()
+        if (path.endsWith(".m3u8")) return Stream(fixed, androidx.media3.common.MimeTypes.APPLICATION_M3U8)
+        if (!playlistExt.containsMatchIn(path)) return Stream(fixed)
+        return resolve(fixed)
+    }
+
+    /** The careful version, asking the server what it sends: only used once a link has failed. */
     suspend fun resolve(url: String): Stream =
         withContext(Dispatchers.IO) { runCatching { resolveNow(fix(url), 0) }.getOrNull() ?: Stream(fix(url)) }
 
