@@ -73,13 +73,19 @@ object Favorites {
     fun init(context: Context) {
         if (::appContext.isInitialized) return
         appContext = context.applicationContext
-        val raw = prefs().getString(KEY, null) ?: return
-        _stations.value =
-            runCatching {
-                    val array = JSONArray(raw)
-                    List(array.length()) { Station.fromJson(array.getJSONObject(it)) }
-                }
-                .getOrDefault(emptyList())
+        // The saved list, or if that's damaged, the copy from before the last change.
+        for (key in listOf(KEY, KEY_BACKUP)) {
+            val raw = prefs().getString(key, null) ?: continue
+            val list =
+                runCatching {
+                        val array = JSONArray(raw)
+                        List(array.length()) { Station.fromJson(array.getJSONObject(it)) }
+                            .filter { it.url.isNotBlank() }
+                    }
+                    .getOrNull() ?: continue
+            _stations.value = list
+            return
+        }
     }
 
     private fun prefs() = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -102,18 +108,25 @@ object Favorites {
     }
 
     private const val KEY_STARTED = "starters_added"
+    private const val KEY_BACKUP = "stations_backup"
 
     private fun save(list: List<Station>) {
         _stations.value = list
         val array = JSONArray()
         list.forEach { array.put(it.toJson()) }
-        prefs().edit { putString(KEY, array.toString()) }
+        // Keep the previous list as a backup, written in one go so a crash can't leave half a list.
+        val previous = prefs().getString(KEY, null)
+        prefs().edit(commit = true) {
+            putString(KEY, array.toString())
+            if (previous != null) putString(KEY_BACKUP, previous)
+        }
     }
 
     /** Whether a station is a favourite, matched by its stream URL. */
     fun contains(station: Station) = _stations.value.any { it.id == station.id || it.url == station.url }
 
     fun add(station: Station) {
+        if (station.url.isBlank()) return
         if (!contains(station)) save(_stations.value + station)
     }
 

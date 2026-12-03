@@ -86,6 +86,12 @@ object Top15 {
     /** The top stations found in the directory, in ranking order. Ones not found are left out. */
     suspend fun get(country: String): List<Station> {
         cache[country]?.let { return it }
+        // A list found in the last week shows at once, even offline.
+        val saved = load(country)
+        if (saved != null && System.currentTimeMillis() - saved.first < WEEK) {
+            cache[country] = saved.second
+            return saved.second
+        }
         val entries = if (country == "PT") PT else ES
         val found =
             withContext(Dispatchers.IO) {
@@ -95,9 +101,38 @@ object Top15 {
             }
         val list = found.filterNotNull().distinctBy { it.url }
         // Only keep a full answer, so a bad connection is tried again next time.
-        if (list.size >= entries.size - 2) cache[country] = list
+        if (list.size >= entries.size - 2) {
+            cache[country] = list
+            store(country, list)
+        }
+        // Offline or the directory is down: an older list is better than none.
+        if (list.size < entries.size - 2 && saved != null) return saved.second
         if (list.isEmpty()) error("No stations found")
         return list
+    }
+
+    private const val WEEK = 7 * 86_400_000L
+    private var prefs: android.content.SharedPreferences? = null
+
+    fun init(context: android.content.Context) {
+        if (prefs == null) prefs = context.applicationContext.getSharedPreferences("top15", android.content.Context.MODE_PRIVATE)
+    }
+
+    private fun load(country: String): Pair<Long, List<Station>>? {
+        val p = prefs ?: return null
+        val raw = p.getString(country, null) ?: return null
+        return runCatching {
+                val array = JSONArray(raw)
+                p.getLong("${country}_at", 0) to List(array.length()) { Station.fromJson(array.getJSONObject(it)) }
+            }
+            .getOrNull()
+    }
+
+    private fun store(country: String, list: List<Station>) {
+        val p = prefs ?: return
+        val array = JSONArray()
+        list.forEach { array.put(it.toJson()) }
+        p.edit().putString(country, array.toString()).putLong("${country}_at", System.currentTimeMillis()).apply()
     }
 
     private fun plain(s: String) =

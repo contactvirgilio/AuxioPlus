@@ -117,22 +117,97 @@ object RadioBrowser {
     const val USER_AGENT = "AuxioRadio/1.2 (https://github.com/contactvirgilio/AuxioPlus)"
 }
 
-/** Turns .pls and .m3u playlist links into the stream they point to. Others pass through. */
+/** A playable address, and its type when the address doesn't say (HLS without ".m3u8"). */
+data class Stream(val url: String, val mimeType: String? = null)
+
+/**
+ * Makes station links playable, whatever form they come in:
+ * - playlist links (.pls, .m3u, .asx, .xspf), by extension or by what the server says it sends,
+ *   become the stream they point to (following one more playlist inside if needed);
+ * - HLS playlists are kept and marked as HLS, so they play even without ".m3u8" in the address;
+ * - anything that can't be checked is passed through unchanged, so a slow server never blocks play.
+ * And, when a station stops working, finds other addresses for it (see [fallbacks]).
+ */
 object StreamResolver {
-    suspend fun resolve(url: String): String =
+    private val audioExt = Regex("\\.(mp3|aac|aacp|m4a|ogg|oga|opus|flac|wav)$")
+    private val playlistExt = Regex("\\.(pls|m3u|asx|xspf)$")
+
+    suspend fun resolve(url: String): Stream =
+        withContext(Dispatchers.IO) { runCatching { resolveNow(fix(url), 0) }.getOrNull() ?: Stream(fix(url)) }
+
+    /** "radio.pt/live" becomes "http://radio.pt/live"; spaces are trimmed. */
+    fun fix(url: String): String {
+        val t = url.trim().replace(" ", "%20")
+        return if (t.startsWith("http://", true) || t.startsWith("https://", true)) t else "http://$t"
+    }
+
+    private fun resolveNow(url: String, depth: Int): Stream {
+        val path = url.substringBefore('?').substringBefore('#').lowercase()
+        if (path.endsWith(".m3u8")) return Stream(url, androidx.media3.common.MimeTypes.APPLICATION_M3U8)
+        if (audioExt.containsMatchIn(path)) return Stream(url)
+        // Ask the server what it sends; read the start only if it's a playlist or text.
+        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        c.connectTimeout = 5000
+        c.readTimeout = 5000
+        c.instanceFollowRedirects = true
+        c.setRequestProperty("User-Agent", RadioBrowser.USER_AGENT)
+        try {
+            val type = c.contentType?.lowercase().orEmpty()
+            val final = c.url.toString()
+            val looksPlaylist =
+                playlistExt.containsMatchIn(path) || "mpegurl" in type || "scpls" in type || "pls" in type ||
+                    "x-ms-asf" in type || "xspf" in type || type.startsWith("text/") || "ms-asx" in type
+            if (!looksPlaylist) return Stream(final)
+            val text = c.inputStream.use { it.readNBytes64k() }
+            if ("#EXT-X-" in text) return Stream(final, androidx.media3.common.MimeTypes.APPLICATION_M3U8)
+            val inner = firstLink(text) ?: return Stream(final)
+            return if (depth < 1) resolveNow(inner, depth + 1) else Stream(inner)
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    private fun java.io.InputStream.readNBytes64k(): String {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        while (out.size() < 64 * 1024) {
+            val n = read(buf)
+            if (n < 0) break
+            out.write(buf, 0, n)
+        }
+        return String(out.toByteArray(), Charsets.UTF_8)
+    }
+
+    /** The first stream link in a .pls, .m3u, .asx or .xspf playlist. */
+    private fun firstLink(text: String): String? {
+        Regex("(?i)<ref\\s+href\\s*=\\s*\"([^\"]+)\"").find(text)?.let { return it.groupValues[1].trim() }
+        Regex("(?i)<location>\\s*([^<]+?)\\s*</location>").find(text)?.let { return it.groupValues[1].trim() }
+        return text.lineSequence()
+            .map { line ->
+                val t = line.trim()
+                // .pls lines look like "File1=http://...", .m3u lines are bare URLs.
+                if (t.startsWith("http", true)) t else t.substringAfter('=', "").trim()
+            }
+            .firstOrNull { it.startsWith("http://", true) || it.startsWith("https://", true) }
+    }
+
+    /**
+     * Other addresses to try when a station's link fails, best first: the directory's current
+     * addresses for it (stations move servers), then the plain http version of an https link.
+     */
+    suspend fun fallbacks(stationId: String, url: String): List<String> =
         withContext(Dispatchers.IO) {
-            val path = url.substringBefore('?').lowercase()
-            if (!path.endsWith(".pls") && !path.endsWith(".m3u")) return@withContext url
+            val out = LinkedHashSet<String>()
             runCatching {
-                    RadioBrowser.fetchText(url, 64 * 1024)
-                        .lineSequence()
-                        .map { line ->
-                            val t = line.trim()
-                            // .pls lines look like "File1=http://...", .m3u lines are bare URLs.
-                            if (t.startsWith("http")) t else t.substringAfter('=', "").trim()
-                        }
-                        .firstOrNull { it.startsWith("http://") || it.startsWith("https://") }
+                val array = org.json.JSONArray(RadioBrowser.get("/json/stations/byuuid/$stationId"))
+                for (i in 0 until array.length()) {
+                    val o = array.getJSONObject(i)
+                    o.optString("url_resolved").takeIf { it.startsWith("http") }?.let(out::add)
+                    o.optString("url").takeIf { it.startsWith("http") }?.let(out::add)
                 }
-                .getOrNull() ?: url
+            }
+            if (url.startsWith("https://", true)) out.add("http://" + url.substring(8))
+            out.remove(url)
+            out.toList()
         }
 }

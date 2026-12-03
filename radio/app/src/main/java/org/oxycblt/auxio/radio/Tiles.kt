@@ -56,7 +56,15 @@ object Tiles {
     }
 
     /** The same tile as a PNG, for the notification and lock screen. */
+    private val artworks = android.util.LruCache<String, ByteArray>(48)
+
     fun artwork(station: Station): ByteArray {
+        val key = station.id + "|" + station.name
+        artworks.get(key)?.let { return it }
+        return draw(station).also { artworks.put(key, it) }
+    }
+
+    private fun draw(station: Station): ByteArray {
         val size = 256
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)

@@ -37,7 +37,7 @@
     <string name="lng_no_favorites">Ainda não há favoritos.\nProcure uma rádio ou adicione uma com URL.</string>
     <string name="lng_no_results">Nenhuma rádio encontrada</string>
     <string name="lng_search_failed">Não foi possível ligar ao diretório de rádios. Verifique a ligação.</string>
-    <string name="err_url">Escreva um endereço começado por http:// ou https://</string>
+    <string name="err_url">Escreva um endereço válido, por exemplo radio.pt/emissao</string>
     <string name="lbl_top15">TOP 15</string>
     <string name="lbl_most_played">MAIS OUVIDAS</string>
     <string name="lbl_results">RESULTADOS</string>

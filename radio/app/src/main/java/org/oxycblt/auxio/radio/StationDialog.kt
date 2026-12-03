@@ -21,8 +21,11 @@ object StationDialog {
                 .setNegativeButton(R.string.lbl_cancel, null)
                 .show()
         dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
-            val url = binding.stationUrlInput.text.toString().trim()
-            if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            val typed = binding.stationUrlInput.text.toString().trim()
+            // "radio.pt/live" is fine: it becomes "http://radio.pt/live".
+            val url = if (typed.isEmpty()) "" else StreamResolver.fix(typed)
+            val host = runCatching { android.net.Uri.parse(url).host }.getOrNull()
+            if (url.isEmpty() || host.isNullOrBlank() || '.' !in host) {
                 binding.stationUrlLayout.error = activity.getString(R.string.err_url)
                 return@setOnClickListener
             }

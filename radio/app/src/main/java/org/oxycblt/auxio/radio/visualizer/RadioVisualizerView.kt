@@ -43,6 +43,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 
     /** One level per band, bass first. */
     private val fine = FloatArray(FINE_BANDS)
+    private var idleDrawn = false
 
     /**
      * The small version in the now-playing card: nine bars in a black rounded square, no sparks.
@@ -165,8 +166,18 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         }
         phase += dt * (0.6f + 2.4f * fine[0])
         updatePalette()
-        invalidate()
-        postOnAnimation(frame)
+        // Stopped and settled: draw once more, then look four times a second instead of every frame,
+        // so a visualizer left open on a stopped station uses almost no battery.
+        val still = !NowPlaying.isPlaying && fadeStart == 0L && fine.all { it < 0.005f }
+        if (still) {
+            if (!idleDrawn) invalidate()
+            idleDrawn = true
+            postDelayed(frame, IDLE_MS)
+        } else {
+            idleDrawn = false
+            invalidate()
+            postOnAnimation(frame)
+        }
     }
 
     private fun updatePalette() {
@@ -313,6 +324,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         const val FLOOR_DB = -70f
         const val FINE_BANDS = 35
         const val COMPACT_BARS = 9
+        const val IDLE_MS = 250L
         const val RINGS = 7
         const val FALL_PER_SECOND = 1.6f
         const val MAX_FRAME_TIME = 0.1f
