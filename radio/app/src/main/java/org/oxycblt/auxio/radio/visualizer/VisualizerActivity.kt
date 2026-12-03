@@ -48,6 +48,7 @@ class VisualizerActivity : AppCompatActivity() {
     private val hideLevel = Runnable { binding.visualizerLevel.animate().alpha(0f).start() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        org.oxycblt.auxio.radio.DayNight.apply(this)
         super.onCreate(savedInstanceState)
         binding = ActivityVisualizerBinding.inflate(layoutInflater)
         setContentView(binding.root)

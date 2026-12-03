@@ -41,6 +41,7 @@ class MainActivity : AppCompatActivity() {
     private var country: String? = null
     private var searchError = false
     private var favoritesTab = true
+    private lateinit var colors: UiColors
 
     override fun onCreate(savedInstanceState: Bundle?) {
         DayNight.apply(this)
@@ -49,6 +50,7 @@ class MainActivity : AppCompatActivity() {
         Favorites.init(this)
         Top15.init(this)
         lifecycleScope.launch { Favorites.addStarters() }
+        colors = UiColors(this)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
@@ -67,6 +69,7 @@ class MainActivity : AppCompatActivity() {
                 favoritesList = true,
                 onClick = { _, i -> play(Favorites.stations.value, i) },
                 onButton = ::showFavoriteMenu,
+                colors = colors,
             )
         searchAdapter =
             StationAdapter(
@@ -74,6 +77,7 @@ class MainActivity : AppCompatActivity() {
                 onClick = { station, _ -> play(listOf(station), 0) },
                 // The favourites listener below refreshes the hearts.
                 onButton = { station, _ -> Favorites.toggle(station) },
+                colors = colors,
             )
         // Keep the scroll position through day/night: wait for the list before restoring it.
         favoritesAdapter.stateRestorationPolicy = RecyclerView.Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY
@@ -139,6 +143,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Safety net: if the page somehow came back in the other mode, make it again in the right one.
+        if (DayNight.isNight(this) != colors.night) recreate()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(KEY_TAB, favoritesTab)
@@ -151,10 +161,10 @@ class MainActivity : AppCompatActivity() {
         binding.title.setText(if (favorites) R.string.lbl_favorites else R.string.lbl_search)
         // The open page's tile is pink, as Bingo marks what's on.
         for ((tile, on) in listOf(binding.tileFavorites to favorites, binding.tileSearch to !favorites)) {
-            tile.setCardBackgroundColor(getColor(if (on) R.color.pink else R.color.card))
+            tile.setCardBackgroundColor(if (on) colors.pink else colors.card)
         }
-        val onPink = getColor(R.color.on_pink)
-        val ink = getColor(R.color.ink)
+        val onPink = colors.onPink
+        val ink = colors.ink
         binding.tileFavoritesIcon.setColorFilter(if (favorites) onPink else ink)
         binding.tileSearchIcon.setColorFilter(if (!favorites) onPink else ink)
         binding.favoritesList.isVisible = favorites

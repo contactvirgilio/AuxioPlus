@@ -16,6 +16,7 @@ class StationAdapter(
     private val favoritesList: Boolean,
     private val onClick: (Station, Int) -> Unit,
     private val onButton: (Station, android.view.View) -> Unit,
+    private val colors: UiColors,
 ) : ListAdapter<Station, StationAdapter.Holder>(Diff) {
     var playingId: String? = null
         set(value) {
@@ -39,12 +40,10 @@ class StationAdapter(
         val playing = station.id == playingId
         b.stationPlaying.isVisible = playing
         // The playing station's card turns pink, as Bingo marks a called number.
-        val ctx = b.root.context
-        b.root.setCardBackgroundColor(ctx.getColor(if (playing) R.color.pink else R.color.card))
-        b.stationName.setTextColor(ctx.getColor(if (playing) R.color.on_pink else R.color.ink))
-        b.stationInfo.setTextColor(ctx.getColor(if (playing) R.color.on_pink else R.color.ink_soft))
-        b.stationButton.iconTint =
-            android.content.res.ColorStateList.valueOf(ctx.getColor(if (playing) R.color.on_pink else R.color.ink_soft))
+        b.root.setCardBackgroundColor(if (playing) colors.pink else colors.card)
+        b.stationName.setTextColor(if (playing) colors.onPink else colors.ink)
+        b.stationInfo.setTextColor(if (playing) colors.onPink else colors.inkSoft)
+        b.stationButton.iconTint = android.content.res.ColorStateList.valueOf(if (playing) colors.onPink else colors.inkSoft)
         Tiles.bind(b.stationLetter, station)
         b.root.setOnClickListener {
             val i = holder.bindingAdapterPosition
