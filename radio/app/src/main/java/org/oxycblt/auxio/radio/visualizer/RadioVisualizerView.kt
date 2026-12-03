@@ -10,20 +10,13 @@ import android.util.AttributeSet
 import android.view.View
 import androidx.core.graphics.ColorUtils
 import java.util.Random
-import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import org.oxycblt.auxio.radio.NowPlaying
 
-/** The radio's visualizer styles, switched with a tap in the middle of the full screen page. */
+/** The radio's two visualizer styles, switched with a tap in the middle of the full screen page. */
 enum class VisualizerStyle {
-    /** A dot grid corner to corner: the middle is the bass, the edge the treble, like a speaker cone. */
-    GRILLE,
-
-    /** The sound wave itself, a glowing line across the screen. */
-    SCOPE,
-
-    /** Bars for each band growing up and down from a centre line. */
+    /** Bars for each band growing up and down from a centre line. The default. */
     MIRROR,
 
     /** Wobbly rings from the centre out: inner rings the bass, outer rings the treble. */
@@ -48,11 +41,10 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     private var lastFrameNanos = 0L
     private val frame = Runnable { onFrame() }
 
-    private val levels = FloatArray(BANDS)
-    /** Finer bands, for the bars and rings. */
+    /** One level per band, bass first. */
     private val fine = FloatArray(FINE_BANDS)
 
-    var style = VisualizerStyle.GRILLE
+    var style = VisualizerStyle.MIRROR
         set(value) {
             field = value
             invalidate()
@@ -68,16 +60,8 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     private val path = android.graphics.Path()
     private val bar = RectF()
     private var phase = 0f
-    private val wave = FloatArray(WAVE_POINTS)
-    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val sparkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
-    private val frameRect = RectF()
 
-    // The grid, worked out again when the size changes.
-    private var dotX = FloatArray(0)
-    private var dotY = FloatArray(0)
-    private var dotBand = IntArray(0)
-    private var spacing = 0f
 
     // Palettes: the current one fades into the next.
     private val current = IntArray(Ramp.SIZE)
@@ -140,32 +124,6 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         }
     }
 
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
-        // No frame: the grille runs from corner to corner, half a step in from each edge.
-        frameRect.set(0f, 0f, w.toFloat(), h.toFloat())
-        spacing = max(14f * density, min(w, h) / 15f)
-        val inset = spacing / 2
-        val cols = ((frameRect.width() - inset * 2) / spacing).toInt() + 1
-        val rows = ((frameRect.height() - inset * 2) / spacing).toInt() + 1
-        val left = frameRect.centerX() - (cols - 1) * spacing / 2
-        val top = frameRect.centerY() - (rows - 1) * spacing / 2
-        val cx = frameRect.centerX()
-        val cy = frameRect.centerY()
-        val far = hypot((cols - 1) * spacing / 2, (rows - 1) * spacing / 2)
-        val n = cols * rows
-        dotX = FloatArray(n)
-        dotY = FloatArray(n)
-        dotBand = IntArray(n)
-        for (r in 0 until rows) for (c in 0 until cols) {
-            val i = r * cols + c
-            dotX[i] = left + c * spacing
-            dotY[i] = top + r * spacing
-            val d = hypot(dotX[i] - cx, dotY[i] - cy) / far
-            dotBand[i] = (d * BANDS).toInt().coerceIn(0, BANDS - 1)
-        }
-    }
-
     private fun onFrame() {
         if (!running) return
         val now = System.nanoTime()
@@ -173,18 +131,11 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             if (lastFrameNanos == 0L) 1f / 60f
             else ((now - lastFrameNanos) / 1_000_000_000f).coerceIn(0f, MAX_FRAME_TIME)
         lastFrameNanos = now
-        // When stopped, act on silence so the dots settle down instead of freezing.
+        // When stopped, act on silence so the bars and rings settle down instead of freezing.
         if (!NowPlaying.isPlaying || !buffer.read(samples, FFT_SIZE)) samples.fill(0f)
         spectrum.analyze(samples)
         val maxFrequency = min(Spectrum.MAX_FREQUENCY, buffer.sampleRate / 2f)
-        for (band in 0 until BANDS) {
-            val low = Spectrum.logFrequency(band.toFloat() / BANDS, maxFrequency)
-            val high = Spectrum.logFrequency((band + 1f) / BANDS, maxFrequency)
-            val db = spectrum.peakDecibels(low, high, buffer.sampleRate)
-            val target = ((db - FLOOR_DB) / -FLOOR_DB).coerceIn(0f, 1f)
-            levels[band] = if (target > levels[band]) target else max(target, levels[band] - FALL_PER_SECOND * dt)
-        }
-        if (style == VisualizerStyle.MIRROR || style == VisualizerStyle.RINGS) {
+        run {
             for (band in 0 until FINE_BANDS) {
                 val low = Spectrum.logFrequency(band.toFloat() / FINE_BANDS, maxFrequency)
                 val high = Spectrum.logFrequency((band + 1f) / FINE_BANDS, maxFrequency)
@@ -193,8 +144,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
                 fine[band] = if (target > fine[band]) target else max(target, fine[band] - FALL_PER_SECOND * dt)
             }
         }
-        if (style == VisualizerStyle.SCOPE) takeWave()
-        phase += dt * (0.6f + 2.4f * levels[0])
+        phase += dt * (0.6f + 2.4f * fine[0])
         updatePalette()
         invalidate()
         postOnAnimation(frame)
@@ -249,72 +199,10 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         canvas.drawColor(Color.BLACK)
         if (!paletteReady) return
         when (style) {
-            VisualizerStyle.GRILLE -> drawGrille(canvas)
-            VisualizerStyle.SCOPE -> drawScope(canvas)
             VisualizerStyle.MIRROR -> drawMirror(canvas)
             VisualizerStyle.RINGS -> drawRings(canvas)
         }
         drawSparks(canvas)
-    }
-
-    private fun drawGrille(canvas: Canvas) {
-        val minR = spacing * 0.1f
-        val maxR = spacing * 0.46f
-        for (i in dotX.indices) {
-            val level = levels[dotBand[i]]
-            // Quiet dots stay small and dim in the palette's darkest colour.
-            dotPaint.color = shown[(level * (Ramp.SIZE - 1)).toInt()]
-            dotPaint.alpha = (70 + 185 * min(1f, level * 1.4f)).toInt()
-            canvas.drawCircle(dotX[i], dotY[i], minR + (maxR - minR) * level, dotPaint)
-        }
-    }
-
-    /**
-     * The newest stretch of the wave, started where it crosses zero going up so a steady tone holds
-     * still, and smoothed a little so it glows rather than buzzes.
-     */
-    private fun takeWave() {
-        val span = WAVE_POINTS * WAVE_STEP
-        var start = samples.size - span - 1
-        val earliest = max(1, samples.size - span * 2)
-        var i = start
-        while (i > earliest) {
-            if (samples[i - 1] < 0f && samples[i] >= 0f) {
-                start = i
-                break
-            }
-            i--
-        }
-        for (k in 0 until WAVE_POINTS) {
-            var sum = 0f
-            for (j in 0 until WAVE_STEP) sum += samples[start + k * WAVE_STEP + j]
-            val v = sum / WAVE_STEP
-            wave[k] = wave[k] + (v - wave[k]) * 0.6f
-        }
-    }
-
-    private fun drawScope(canvas: Canvas) {
-        val w = width.toFloat()
-        val cy = height / 2f
-        val amp = min(width, height) * 0.42f
-        path.reset()
-        for (k in 0 until WAVE_POINTS) {
-            val x = w * k / (WAVE_POINTS - 1)
-            // Fade the ends to the centre line, so the wave floats in the middle.
-            val edge = kotlin.math.sin(Math.PI * k / (WAVE_POINTS - 1)).toFloat()
-            val y = cy - (wave[k] * 2.2f).coerceIn(-1f, 1f) * amp * edge
-            if (k == 0) path.moveTo(x, y) else path.lineTo(x, y)
-        }
-        linePaint.shader =
-            android.graphics.LinearGradient(0f, 0f, w, 0f, shown[Ramp.SIZE / 4], shown[Ramp.SIZE - 1], android.graphics.Shader.TileMode.CLAMP)
-        // A wide soft glow under a crisp line.
-        linePaint.strokeWidth = 10f * density
-        linePaint.alpha = 60
-        canvas.drawPath(path, linePaint)
-        linePaint.strokeWidth = 3f * density
-        linePaint.alpha = 255
-        canvas.drawPath(path, linePaint)
-        linePaint.shader = null
     }
 
     private fun drawMirror(canvas: Canvas) {
@@ -379,10 +267,10 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         sparkPaint.color = shown[Ramp.SIZE - 1]
         for (i in 0 until MAX_SPARKS) {
             if (sparkLife[i] <= 0f) {
-                if (!sparkling || i >= sparkLimit || dotX.isEmpty() || random.nextFloat() > sparkRate) continue
-                val dot = random.nextInt(dotX.size)
-                sparkX[i] = dotX[dot]
-                sparkY[i] = dotY[dot]
+                if (!sparkling || i >= sparkLimit || width == 0 || random.nextFloat() > sparkRate) continue
+                // From anywhere across the middle of the screen, where the bars and rings are.
+                sparkX[i] = random.nextFloat() * width
+                sparkY[i] = height * (0.3f + random.nextFloat() * 0.4f)
                 sparkVx[i] = (random.nextFloat() - 0.5f) * 60f * density
                 sparkVy[i] = -(20f + random.nextFloat() * 70f) * density
                 sparkLife[i] = 1f
@@ -400,11 +288,8 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     private companion object {
         const val FFT_SIZE = 4096
         const val FLOOR_DB = -70f
-        const val BANDS = 14
         const val FINE_BANDS = 35
         const val RINGS = 7
-        const val WAVE_POINTS = 256
-        const val WAVE_STEP = 4
         const val FALL_PER_SECOND = 1.6f
         const val MAX_FRAME_TIME = 0.1f
         const val MAX_PALETTE_MS = 150_000L
