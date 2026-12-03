@@ -26,7 +26,7 @@ enum class VisualizerStyle {
     /** Bars for each band growing up and down from a centre line. */
     MIRROR,
 
-    /** Wobbly rings around the station tile: inner rings the bass, outer rings the treble. */
+    /** Wobbly rings from the centre out: inner rings the bass, outer rings the treble. */
     RINGS,
 }
 
@@ -57,23 +57,6 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             field = value
             invalidate()
         }
-
-    /** The station's tile in the middle of the rings. */
-    private var tileText = ""
-    private var tileColor = 0
-    private val tilePaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val tileTextPaint =
-        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-            textAlign = Paint.Align.CENTER
-        }
-
-    fun setTile(text: String, color: Int) {
-        tileText = text
-        tileColor = color
-        invalidate()
-    }
 
     private val linePaint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -361,8 +344,8 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         val cx = width / 2f
         val cy = height / 2f
         val unit = min(width, height) / 2f
-        val tile = 34f * density
-        val first = tile * 0.9f
+        // Nothing in the middle: the rings start close to the centre.
+        val first = unit * 0.08f
         val gap = (unit * 0.95f - first) / RINGS
         val perRing = FINE_BANDS / RINGS
         for (k in 0 until RINGS) {
@@ -386,13 +369,6 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             linePaint.alpha = (255 * (1f - k * 0.1f) * (0.45f + 0.55f * level)).toInt().coerceIn(40, 255)
             linePaint.strokeWidth = max(2f, (7f - k * 0.6f)) * density
             canvas.drawPath(path, linePaint)
-        }
-        if (tileText.isNotEmpty()) {
-            tilePaint.color = tileColor
-            bar.set(cx - tile / 2, cy - tile / 2, cx + tile / 2, cy + tile / 2)
-            canvas.drawRoundRect(bar, tile * 0.24f, tile * 0.24f, tilePaint)
-            tileTextPaint.textSize = (if (tileText.length > 2) 11f else 14f) * density
-            canvas.drawText(tileText, cx, cy - (tileTextPaint.descent() + tileTextPaint.ascent()) / 2, tileTextPaint)
         }
     }
 

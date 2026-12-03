@@ -70,9 +70,6 @@ class VisualizerActivity : AppCompatActivity() {
             val station = c.currentMediaItem?.mediaMetadata?.station?.toString()
             val song = NowPlaying.clean(c.mediaMetadata.title)
             showPill(listOfNotNull(station, song).joinToString(" – "))
-            player.currentStation()?.let {
-                binding.visualizerFull.setTile(org.oxycblt.auxio.radio.Tiles.initials(it.name), org.oxycblt.auxio.radio.Tiles.color(it))
-            }
         }
         binding.visualizerFull.style = savedStyle()
         binding.visualizerPill.setOnClickListener {
