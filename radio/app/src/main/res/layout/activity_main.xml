@@ -301,19 +301,12 @@
             android:paddingStart="10dp"
             android:paddingEnd="2dp">
 
-            <FrameLayout
+            <!-- A small live visualizer (mock A); tapping the card opens it full screen. -->
+            <org.oxycblt.auxio.radio.visualizer.RadioVisualizerView
+                android:id="@+id/mini_visualizer"
                 android:layout_width="46dp"
-                android:layout_height="46dp">
-
-                <TextView
-                    android:id="@+id/mini_letter"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:gravity="center"
-                    android:textColor="@color/on_pink"
-                    android:textSize="20sp"
-                    android:textStyle="bold" />
-            </FrameLayout>
+                android:layout_height="46dp"
+                android:importantForAccessibility="no" />
 
             <LinearLayout
                 android:layout_width="0dp"

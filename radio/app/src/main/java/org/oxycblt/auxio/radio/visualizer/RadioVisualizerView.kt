@@ -44,6 +44,25 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     /** One level per band, bass first. */
     private val fine = FloatArray(FINE_BANDS)
 
+    /**
+     * The small version in the now-playing card: nine bars in a black rounded square, no sparks.
+     */
+    var compact = false
+        set(value) {
+            field = value
+            if (value) {
+                val radius = 12f * density
+                outlineProvider =
+                    object : android.view.ViewOutlineProvider() {
+                        override fun getOutline(view: View, outline: android.graphics.Outline) {
+                            outline.setRoundRect(0, 0, view.width, view.height, radius)
+                        }
+                    }
+                clipToOutline = true
+            }
+            invalidate()
+        }
+
     var style = VisualizerStyle.MIRROR
         set(value) {
             field = value
@@ -202,24 +221,28 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             VisualizerStyle.MIRROR -> drawMirror(canvas)
             VisualizerStyle.RINGS -> drawRings(canvas)
         }
-        drawSparks(canvas)
+        if (!compact) drawSparks(canvas)
     }
 
     private fun drawMirror(canvas: Canvas) {
         val w = width.toFloat()
         val cy = height / 2f
-        val gap = w / FINE_BANDS
+        val count = if (compact) COMPACT_BARS else FINE_BANDS
+        val pad = if (compact) w * 0.12f else 0f
+        val gap = (w - pad * 2) / count
         val barW = gap * 0.62f
-        val maxH = min(width, height) * 0.5f
+        val maxH = min(width, height) * (if (compact) 0.38f else 0.5f)
         val r = barW / 2
         fillPaint.shader =
             android.graphics.LinearGradient(0f, cy - maxH, 0f, cy + maxH,
                 intArrayOf(shown[Ramp.SIZE - 1], shown[Ramp.SIZE / 2], shown[Ramp.SIZE - 1]), null,
                 android.graphics.Shader.TileMode.CLAMP)
-        for (i in 0 until FINE_BANDS) {
-            val level = fine[i]
+        for (i in 0 until count) {
+            // The small version takes the loudest of each group of bands.
+            var level = 0f
+            for (b in i * FINE_BANDS / count until (i + 1) * FINE_BANDS / count) level = max(level, fine[b])
             val h = max(barW / 2, level * maxH)
-            val x = i * gap + (gap - barW) / 2
+            val x = pad + i * gap + (gap - barW) / 2
             bar.set(x, cy - h, x + barW, cy + h)
             fillPaint.alpha = (110 + 145 * level).toInt().coerceAtMost(255)
             canvas.drawRoundRect(bar, r, r, fillPaint)
@@ -289,6 +312,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         const val FFT_SIZE = 4096
         const val FLOOR_DB = -70f
         const val FINE_BANDS = 35
+        const val COMPACT_BARS = 9
         const val RINGS = 7
         const val FALL_PER_SECOND = 1.6f
         const val MAX_FRAME_TIME = 0.1f

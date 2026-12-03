@@ -120,6 +120,7 @@ class MainActivity : AppCompatActivity() {
         binding.tileNight.setOnClickListener { DayNight.toggle(this) }
         showTab(favorites = savedInstanceState?.getBoolean(KEY_TAB, true) ?: true)
 
+        binding.miniVisualizer.compact = true
         binding.miniPlayer.setOnClickListener {
             startActivity(Intent(this, VisualizerActivity::class.java))
         }
@@ -280,7 +281,6 @@ class MainActivity : AppCompatActivity() {
         val station = player.currentStation() ?: return
         binding.miniName.text = station.name
         binding.miniStatus.text = c.statusText(this)
-        Tiles.bind(binding.miniLetter, station)
         val playing = c.playWhenReady && c.playerError == null
         binding.miniPlay.setImageResource(if (playing) R.drawable.ic_stop else R.drawable.ic_play)
         binding.miniPlay.contentDescription =
