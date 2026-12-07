@@ -46,6 +46,7 @@ class Auxio : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        org.oxycblt.auxio.util.CrashLog.install(this)
         @Suppress("KotlinConstantConditions")
         if (
             BuildConfig.APPLICATION_ID != "org.oxycblt.auxio" &&

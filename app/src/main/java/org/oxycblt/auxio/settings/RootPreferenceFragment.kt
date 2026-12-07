@@ -84,6 +84,8 @@ class RootPreferenceFragment : BasePreferenceFragment(R.xml.preferences_root) {
             }
             getString(R.string.set_key_reindex) -> musicModel.refresh()
             getString(R.string.set_key_rescan) -> musicModel.rescan()
+            getString(R.string.set_key_crash_log) ->
+                org.oxycblt.auxio.util.CrashLog.show(requireContext())
             else -> return super.onPreferenceTreeClick(preference)
         }
 

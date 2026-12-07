@@ -384,6 +384,11 @@
     <string name="set_reindex_desc">Reload the music library, using cached tags when possible</string>
     <!-- Different from "Reload music" -->
     <string name="set_rescan">Rescan music</string>
+    <string name="set_troubleshooting">Troubleshooting</string>
+    <string name="set_crash_log">Crash log</string>
+    <string name="set_crash_log_desc">View, share or clear saved crashes and the recent log</string>
+    <string name="lbl_clear">Clear</string>
+    <string name="lbl_close">Close</string>
     <string name="set_rescan_desc">Clear the tag cache and fully reload the music library (slower, but more complete)</string>
 
     <!-- Error Namespace | Error Labels -->

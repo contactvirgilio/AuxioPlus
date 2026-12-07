@@ -45,4 +45,13 @@
 
     </PreferenceCategory>
 
+    <PreferenceCategory app:title="@string/set_troubleshooting">
+
+        <Preference
+            app:key="@string/set_key_crash_log"
+            app:summary="@string/set_crash_log_desc"
+            app:title="@string/set_crash_log" />
+
+    </PreferenceCategory>
+
 </PreferenceScreen>
