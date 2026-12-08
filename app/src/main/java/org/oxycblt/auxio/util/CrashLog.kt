@@ -44,6 +44,9 @@ object CrashLog {
     private const val FILE = "crash_log.txt"
     private const val MAX_CHARS = 200_000
     private const val LOG_LINES = 400
+    private const val PREVIEW_CHARS = 12_000
+    // Kept well under Android's limit for what one share can carry.
+    private const val SHARE_CHARS = 100_000
 
     /** Catch crashes from now on. Call once when the app starts. */
     fun install(context: Context) {
@@ -69,10 +72,34 @@ object CrashLog {
     /** Whether a crash has been saved since the log was last cleared. */
     fun hasCrash(context: Context) = file(context).let { it.exists() && it.length() > 0 }
 
-    /** Show the saved crashes plus the log as it is right now, with Share and Clear. */
+    /**
+     * Show the saved crashes plus the log as it is right now, with Share and Clear. The log is read
+     * in the background, and only the start of it is shown on screen, since a very long text view is
+     * enough to freeze or crash the app on its own. Share sends the full report.
+     */
     fun show(context: Context) {
-        val saved = file(context).takeIf { it.exists() }?.readText().orEmpty()
-        val report = buildString {
+        val app = context.applicationContext
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        Thread {
+                val report =
+                    try {
+                        buildReport(app)
+                    } catch (e: Throwable) {
+                        "Couldn't read the log: $e"
+                    }
+                main.post { showDialog(context, report) }
+            }
+            .start()
+    }
+
+    private fun buildReport(context: Context): String {
+        val saved =
+            try {
+                file(context).takeIf { it.exists() }?.readText().orEmpty()
+            } catch (e: Throwable) {
+                "(saved crashes unreadable: $e)"
+            }
+        return buildString {
             appendLine("AuxioPlus log, captured ${now()}")
             appendLine(header())
             appendLine()
@@ -81,23 +108,34 @@ object CrashLog {
             appendLine("=== Log right now ===")
             appendLine(logcat())
         }
-        val density = context.resources.displayMetrics.density
-        val text =
-            TextView(context).apply {
-                this.text = report
-                typeface = Typeface.MONOSPACE
-                textSize = 10f
-                setTextIsSelectable(true)
-                val pad = (16 * density).toInt()
-                setPadding(pad, pad, pad, pad)
-            }
-        MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.set_crash_log)
-            .setView(ScrollView(context).apply { addView(text) })
-            .setPositiveButton(R.string.lbl_share) { _, _ -> share(context, report) }
-            .setNeutralButton(R.string.lbl_clear) { _, _ -> file(context).delete() }
-            .setNegativeButton(R.string.lbl_close, null)
-            .show()
+    }
+
+    private fun showDialog(context: Context, report: String) {
+        try {
+            val preview =
+                if (report.length <= PREVIEW_CHARS) report
+                else report.take(PREVIEW_CHARS) + "\n\n... (tap Share for the full log)"
+            val density = context.resources.displayMetrics.density
+            val text =
+                TextView(context).apply {
+                    this.text = preview
+                    typeface = Typeface.MONOSPACE
+                    textSize = 10f
+                    val pad = (16 * density).toInt()
+                    setPadding(pad, pad, pad, pad)
+                }
+            MaterialAlertDialogBuilder(context)
+                .setTitle(R.string.set_crash_log)
+                .setView(ScrollView(context).apply { addView(text) })
+                .setPositiveButton(R.string.lbl_share) { _, _ -> share(context, report) }
+                .setNeutralButton(R.string.lbl_clear) { _, _ -> file(context).delete() }
+                .setNegativeButton(R.string.lbl_close, null)
+                .show()
+        } catch (e: Throwable) {
+            // The page may have closed while the log was being read.
+            android.widget.Toast.makeText(context.applicationContext, "$e", android.widget.Toast.LENGTH_LONG)
+                .show()
+        }
     }
 
     private fun share(context: Context, report: String) {
@@ -105,9 +143,13 @@ object CrashLog {
             Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_SUBJECT, "AuxioPlus log")
-                putExtra(Intent.EXTRA_TEXT, report.takeLast(MAX_CHARS))
+                putExtra(Intent.EXTRA_TEXT, report.take(SHARE_CHARS))
             }
-        context.startActivity(Intent.createChooser(send, null))
+        try {
+            context.startActivity(Intent.createChooser(send, null))
+        } catch (e: Throwable) {
+            android.widget.Toast.makeText(context, "$e", android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun write(context: Context, entry: String) {
