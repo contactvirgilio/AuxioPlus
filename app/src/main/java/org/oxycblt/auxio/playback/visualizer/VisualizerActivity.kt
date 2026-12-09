@@ -419,40 +419,46 @@ class VisualizerActivity : AppCompatActivity() {
 
     private val pillRect = android.graphics.Rect()
 
-    // A diagonal swipe from the top right corner, down and to the left, opens the collection.
-    private var cornerSwipe = false
-    private var cornerX = 0f
-    private var cornerY = 0f
+    // Two fingers swiping down in the middle of the screen open the palette collection.
+    private var twoFinger = false
+    private var twoFingerStartY = 0f
 
-    private fun trackCornerSwipe(event: MotionEvent) {
-        val w = binding.root.width
-        val h = binding.root.height
-        val edge = 40 * resources.displayMetrics.density
+    private fun averageY(event: MotionEvent): Float {
+        var sum = 0f
+        for (i in 0 until event.pointerCount) sum += event.getY(i)
+        return sum / event.pointerCount
+    }
+
+    /** Returns true while a two finger touch is going on, so the one finger gestures stay out. */
+    private fun trackTwoFingers(event: MotionEvent): Boolean {
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                // Below the very top edge, so the system's swipe for the status bar still works.
-                cornerSwipe = event.x > w * 0.6f && event.y > edge && event.y < h * BAND_TOP
-                cornerX = event.x
-                cornerY = event.y
-            }
-            MotionEvent.ACTION_MOVE -> {
-                if (!cornerSwipe) return
-                val dx = cornerX - event.x
-                val dy = event.y - cornerY
-                val need = minOf(w, h) * 0.25f
-                if (dx > need && dy > need && dx < dy * 2.5f && dy < dx * 2.5f) {
-                    cornerSwipe = false
-                    binding.root.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                    PaletteDialogs.showCollection(this)
+            MotionEvent.ACTION_DOWN -> twoFinger = false
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                if (event.pointerCount == 2 && inActiveBand(averageY(event))) {
+                    twoFinger = true
+                    twoFingerStartY = averageY(event)
+                    // Stop whatever the first finger started.
+                    adjusting = false
+                    gestures.onTouchEvent(
+                        MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+                    )
                 }
             }
-            MotionEvent.ACTION_UP,
-            MotionEvent.ACTION_CANCEL -> cornerSwipe = false
+            MotionEvent.ACTION_MOVE -> {
+                if (twoFinger && event.pointerCount >= 2) {
+                    if (averageY(event) - twoFingerStartY > binding.root.height * 0.12f) {
+                        twoFingerStartY = Float.MAX_VALUE
+                        binding.root.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                        PaletteDialogs.showCollection(this)
+                    }
+                }
+            }
         }
+        return twoFinger
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        trackCornerSwipe(event)
+        if (trackTwoFingers(event)) return true
         if (
             event.actionMasked == MotionEvent.ACTION_DOWN &&
                 (!inActiveBand(event.y) || onPill(event))
