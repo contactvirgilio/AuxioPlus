@@ -112,6 +112,7 @@ class VisualizerActivity : AppCompatActivity() {
             }
         }
     private val hideLevel = Runnable { binding.visualizerLevel.animate().alpha(0f).start() }
+    private var shownPreset: Preset? = null
     private val hidePalette = Runnable { binding.visualizerPalette.animate().alpha(0f).setDuration(500).start() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -133,8 +134,16 @@ class VisualizerActivity : AppCompatActivity() {
         }
 
         // A rare, legendary or unique palette shows its name for a moment and gives a double tap of haptics.
+        // Tapping the name while it shows opens that palette's preview.
+        binding.visualizerPalette.setOnClickListener { label ->
+            val preset = shownPreset
+            if (preset != null && label.alpha > 0.2f) {
+                PaletteDialogs.showPreview(this, preset, offerCollection = true)
+            }
+        }
         binding.visualizerFull.onPresetShown = { preset ->
             val label = binding.visualizerPalette
+            shownPreset = preset
             label.text = preset.name
             label.removeCallbacks(hidePalette)
             label.animate().cancel()
@@ -410,7 +419,40 @@ class VisualizerActivity : AppCompatActivity() {
 
     private val pillRect = android.graphics.Rect()
 
+    // A diagonal swipe from the top right corner, down and to the left, opens the collection.
+    private var cornerSwipe = false
+    private var cornerX = 0f
+    private var cornerY = 0f
+
+    private fun trackCornerSwipe(event: MotionEvent) {
+        val w = binding.root.width
+        val h = binding.root.height
+        val edge = 40 * resources.displayMetrics.density
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                // Below the very top edge, so the system's swipe for the status bar still works.
+                cornerSwipe = event.x > w * 0.6f && event.y > edge && event.y < h * BAND_TOP
+                cornerX = event.x
+                cornerY = event.y
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!cornerSwipe) return
+                val dx = cornerX - event.x
+                val dy = event.y - cornerY
+                val need = minOf(w, h) * 0.25f
+                if (dx > need && dy > need && dx < dy * 2.5f && dy < dx * 2.5f) {
+                    cornerSwipe = false
+                    binding.root.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                    PaletteDialogs.showCollection(this)
+                }
+            }
+            MotionEvent.ACTION_UP,
+            MotionEvent.ACTION_CANCEL -> cornerSwipe = false
+        }
+    }
+
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        trackCornerSwipe(event)
         if (
             event.actionMasked == MotionEvent.ACTION_DOWN &&
                 (!inActiveBand(event.y) || onPill(event))

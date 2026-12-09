@@ -34,6 +34,7 @@
         android:layout_gravity="top|center_horizontal"
         android:layout_marginTop="104dp"
         android:alpha="0"
+        android:padding="12dp"
         android:letterSpacing="0.05"
         android:textColor="#FFFFFF"
         android:textSize="18sp" />
