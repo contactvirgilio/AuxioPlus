@@ -113,6 +113,24 @@ class VisualizerActivity : AppCompatActivity() {
         }
     private val hideLevel = Runnable { binding.visualizerLevel.animate().alpha(0f).start() }
     private var shownPreset: Preset? = null
+
+    /** Pop the pause icon (after pausing) or the play icon (after playing) in the middle. */
+    private fun showPlayIcon(paused: Boolean) {
+        val icon = binding.visualizerPlayIcon
+        // The app's own icons: ic_play_24 draws the two bars, ic_pause_24 the triangle.
+        icon.setImageResource(if (paused) R.drawable.ic_play_24 else R.drawable.ic_pause_24)
+        icon.removeCallbacks(hidePlayIcon)
+        icon.animate().cancel()
+        icon.alpha = 0f
+        icon.scaleX = 0.8f
+        icon.scaleY = 0.8f
+        icon.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(150).start()
+        icon.postDelayed(hidePlayIcon, 700L)
+    }
+
+    private val hidePlayIcon = Runnable {
+        binding.visualizerPlayIcon.animate().alpha(0f).setDuration(350).start()
+    }
     private val hidePalette = Runnable { binding.visualizerPalette.animate().alpha(0f).setDuration(500).start() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -351,9 +369,7 @@ class VisualizerActivity : AppCompatActivity() {
                         // Say what is about to happen, not both words.
                         val pausing = playbackModel.isPlaying.value
                         playbackModel.togglePlaying()
-                        showMessage(
-                            getString(if (pausing) R.string.lbl_pause_short else R.string.lbl_play)
-                        )
+                        showPlayIcon(pausing)
                         return true
                     }
 
