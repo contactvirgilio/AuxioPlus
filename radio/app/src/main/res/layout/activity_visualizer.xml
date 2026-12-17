@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#000000"
@@ -55,6 +56,42 @@
         android:paddingVertical="10dp"
         android:textColor="#FFFFFF"
         android:textSize="14sp" />
+
+    <!-- Brightness on the left and volume on the right, as in AuxioPlus. -->
+    <org.oxycblt.auxio.radio.visualizer.LevelSliderView
+        android:id="@+id/visualizer_brightness"
+        android:layout_width="44dp"
+        android:layout_height="280dp"
+        android:layout_gravity="start|center_vertical"
+        android:layout_marginStart="14dp"
+        android:alpha="0" />
+
+    <org.oxycblt.auxio.radio.visualizer.LevelSliderView
+        android:id="@+id/visualizer_volume"
+        android:layout_width="44dp"
+        android:layout_height="280dp"
+        android:layout_gravity="end|center_vertical"
+        android:layout_marginEnd="14dp"
+        android:alpha="0" />
+
+    <ImageView
+        android:id="@+id/visualizer_play_icon"
+        android:layout_width="84dp"
+        android:layout_height="84dp"
+        android:layout_gravity="center"
+        android:alpha="0"
+        android:background="@drawable/bg_visualizer_play"
+        android:importantForAccessibility="no"
+        android:padding="20dp"
+        app:tint="#FFFFFFFF" />
+
+    <org.oxycblt.auxio.radio.visualizer.HeartBurstView
+        android:id="@+id/visualizer_heart"
+        android:layout_width="96dp"
+        android:layout_height="96dp"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="150dp"
+        android:importantForAccessibility="no" />
 
     <!-- AuxioPlus's pill: the station and, if the station says, the artist and song. -->
     <TextView
