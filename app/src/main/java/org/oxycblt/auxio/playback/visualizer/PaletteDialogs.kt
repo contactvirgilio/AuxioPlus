@@ -139,7 +139,7 @@ object PaletteDialogs {
         val density = context.resources.displayMetrics.density
         fun dp(v: Int) = (v * density).toInt()
         val outline = context.getAttrColorCompat(MR.attr.colorOutlineVariant).defaultColor
-        val accent = context.getAttrColorCompat(MR.attr.colorPrimary).defaultColor
+        val accent = context.getAttrColorCompat(androidx.appcompat.R.attr.colorPrimary).defaultColor
         root.addView(
             TextView(context).apply {
                 text =

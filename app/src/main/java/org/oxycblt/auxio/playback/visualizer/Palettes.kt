@@ -186,6 +186,7 @@ object Presets {
             Tier.RARE -> RARE
             Tier.LEGENDARY -> LEGENDARY
             Tier.UNIQUE -> UNIQUE
+            Tier.SAVED -> emptyList()
         }
 
     fun byId(id: String) = ALL.firstOrNull { it.id == id }
