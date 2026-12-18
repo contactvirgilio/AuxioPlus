@@ -434,6 +434,19 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             paletteStart += tick
             if (songFadeStart != 0L) songFadeStart += tick
         }
+        if (skipRequested) {
+            // Fade into the next palette now instead of waiting for the interval or the song.
+            skipRequested = false
+            if (intervalMs <= 0L) {
+                if (songFadeStart != 0L) rotatePalettes()
+                songFadeStart = now
+            } else {
+                val interval = max(1000L, intervalMs)
+                val fade = min(FADE_BETWEEN_PALETTES_MS, interval / 2)
+                if (now - paletteStart > interval - fade) rotatePalettes()
+                paletteStart = now - (interval - fade)
+            }
+        }
         val t: Float
         val locked = sessionPreset
         if (locked != null) {
@@ -482,6 +495,17 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             for (i in 0 until Ramp.SIZE) {
                 cycleColors[i] = ColorUtils.blendARGB(currentPalette[i], nextPalette[i], t)
             }
+        }
+        // Tell the toolbar circle when the colours that are mostly on screen change.
+        val mostly = if (t >= 0.5f) nextPalette else currentPalette
+        val a = mostly[0]
+        val b = mostly[Ramp.SIZE / 2]
+        val c = mostly[Ramp.SIZE - 1]
+        if (a != onScreen[0] || b != onScreen[1] || c != onScreen[2]) {
+            onScreen[0] = a
+            onScreen[1] = b
+            onScreen[2] = c
+            colorListeners.forEach { it(onScreen) }
         }
         // A preset counts as seen once it's more than half faded in.
         val showing = if (t >= 0.5f) nextPreset else currentPreset
@@ -590,6 +614,20 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         /** The hand-picked palette on screen right now, or null while it is a random one. */
         var showing: Preset? = null
             private set
+
+        /** The bottom, middle and top colours mostly on screen right now. */
+        val onScreen = IntArray(3)
+
+        /** Told on the main thread whenever [onScreen] changes. */
+        val colorListeners = java.util.concurrent.CopyOnWriteArrayList<(IntArray) -> Unit>()
+
+        @Volatile private var skipRequested = false
+
+        /** Fade every visualizer into new colours now. Also ends a palette kept for the session. */
+        fun nextColors() {
+            sessionPreset = null
+            skipRequested = true
+        }
 
         /** Told on the main thread whenever [showing] changes. */
         val showingListeners = java.util.concurrent.CopyOnWriteArrayList<(Preset?) -> Unit>()

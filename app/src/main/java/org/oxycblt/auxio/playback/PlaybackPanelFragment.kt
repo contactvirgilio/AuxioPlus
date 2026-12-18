@@ -92,6 +92,7 @@ class PlaybackPanelFragment :
     @Inject lateinit var playCountRepository: PlayCountRepository
     @Inject lateinit var uiSettings: UISettings
     private val paletteListener: (Preset?) -> Unit = { if (binding != null) updatePalette() }
+    private val colorListener: (IntArray) -> Unit = { if (binding != null) updatePalette() }
     // UISettings only holds one listener, which the visualizer needs, so watch the setting itself.
     private val visualizerToggled =
         SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -193,6 +194,7 @@ class PlaybackPanelFragment :
         PreferenceManager.getDefaultSharedPreferences(requireContext())
             .registerOnSharedPreferenceChangeListener(visualizerToggled)
         VisualizerView.showingListeners.add(paletteListener)
+        VisualizerView.colorListeners.add(colorListener)
         binding.playbackTrophy?.setOnClickListener {
             // The tooltip holds the details, show it on a plain tap too.
             it.performLongClick()
@@ -250,6 +252,7 @@ class PlaybackPanelFragment :
         PreferenceManager.getDefaultSharedPreferences(requireContext())
             .unregisterOnSharedPreferenceChangeListener(visualizerToggled)
         VisualizerView.showingListeners.remove(paletteListener)
+        VisualizerView.colorListeners.remove(colorListener)
         binding.playbackRepeat.clearPendingIcon()
         binding.playbackSong.isSelected = false
         binding.playbackArtist.isSelected = false
@@ -270,9 +273,8 @@ class PlaybackPanelFragment :
                 return true
             }
             R.id.action_palette -> {
-                VisualizerView.showing?.let {
-                    PaletteDialogs.showPreview(requireContext(), it, offerCollection = true)
-                }
+                // New colours right away, on every visualizer.
+                VisualizerView.nextColors()
                 return true
             }
         }
@@ -293,16 +295,32 @@ class PlaybackPanelFragment :
     }
 
     /**
-     * A circle in the toolbar shows the colours of the hand-picked palette that is on screen. With
-     * a random palette, or with the cover showing instead of the visualizer, there is none.
+     * A circle in the toolbar shows the colours on screen: the hand-picked palette's own swatch, or
+     * a ring of the random colours. Tapping it moves on to new colours. Hidden with the cover.
      */
     private fun updatePalette() {
         val toolbar = requireBinding().playbackToolbar
-        val preset = if (uiSettings.showVisualizer) VisualizerView.showing else null
-        toolbar.setMenuItemVisible(R.id.action_palette, preset != null)
-        if (preset != null) {
-            val size = (22 * resources.displayMetrics.density).toInt()
-            toolbar.setMenuItemDrawable(R.id.action_palette, preset.swatch(size), preset.name)
+        val visible = uiSettings.showVisualizer
+        toolbar.setMenuItemVisible(R.id.action_palette, visible)
+        if (visible) {
+            val density = resources.displayMetrics.density
+            val size = (22 * density).toInt()
+            val preset = VisualizerView.showing
+            val drawable =
+                preset?.swatch(size)
+                    ?: android.graphics.drawable.GradientDrawable().apply {
+                        shape = android.graphics.drawable.GradientDrawable.OVAL
+                        gradientType = android.graphics.drawable.GradientDrawable.SWEEP_GRADIENT
+                        val c = VisualizerView.onScreen
+                        colors =
+                            if (c.all { it == 0 }) intArrayOf(android.graphics.Color.GRAY, android.graphics.Color.GRAY)
+                            else intArrayOf(c[0], c[1], c[2], c[0])
+                        setStroke((2 * density).toInt(), android.graphics.Color.WHITE)
+                        setSize(size, size)
+                        setBounds(0, 0, size, size)
+                    }
+            toolbar.setMenuItemDrawable(
+                R.id.action_palette, drawable, preset?.name ?: getString(R.string.lbl_new_colors))
         }
         // Showing or hiding an action draws the buttons again, so the heart needs its state back.
         updateHeart()
