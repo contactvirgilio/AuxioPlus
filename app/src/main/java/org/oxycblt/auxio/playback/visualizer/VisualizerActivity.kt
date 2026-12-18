@@ -138,6 +138,7 @@ class VisualizerActivity : AppCompatActivity() {
         binding = ActivityVisualizerBinding.inflate(layoutInflater)
         setContentView(binding.root)
         setupClock()
+        setupCornerButtons()
         audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
         volumeControlStream = AudioManager.STREAM_MUSIC
 
@@ -257,12 +258,58 @@ class VisualizerActivity : AppCompatActivity() {
         group.postDelayed(clock, 60_000L - System.currentTimeMillis() % 60_000L + 50)
     }
 
+    // The top right corner: tapping it shows or hides a colour circle (opens the palettes
+    // discovered) and a button to leave fullscreen (remembered, like the clock).
+    private fun buttonsOn() = preferences.getBoolean(KEY_CORNER_BUTTONS, false)
+
+    private fun setButtons(on: Boolean) {
+        preferences.edit().putBoolean(KEY_CORNER_BUTTONS, on).apply()
+        binding.visualizerCornerButtons.animate().alpha(if (on) 1f else 0f).setDuration(250).start()
+    }
+
+    private fun setupCornerButtons() {
+        binding.visualizerCornerButtons.alpha = if (buttonsOn()) 1f else 0f
+        binding.visualizerCornerTouch.setOnClickListener { setButtons(!buttonsOn()) }
+        // While hidden, a tap on a button only brings them back.
+        binding.visualizerColorCircle.setOnClickListener {
+            if (buttonsOn()) PaletteDialogs.showCollection(this) else setButtons(true)
+        }
+        binding.visualizerExit.setOnClickListener { if (buttonsOn()) finish() else setButtons(true) }
+        updateColorCircle()
+    }
+
+    private val circleListener: (IntArray) -> Unit = { updateColorCircle() }
+    private val circlePresetListener: (Preset?) -> Unit = { updateColorCircle() }
+
+    private fun updateColorCircle() {
+        val density = resources.displayMetrics.density
+        val size = (26 * density).toInt()
+        val preset = VisualizerView.showing
+        val drawable =
+            preset?.swatch(size)
+                ?: android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    gradientType = android.graphics.drawable.GradientDrawable.SWEEP_GRADIENT
+                    val c = VisualizerView.onScreen
+                    colors =
+                        if (c.all { it == 0 }) intArrayOf(android.graphics.Color.GRAY, android.graphics.Color.GRAY)
+                        else intArrayOf(c[0], c[1], c[2], c[0])
+                    setStroke((2 * density).toInt(), android.graphics.Color.WHITE)
+                }
+        binding.visualizerColorCircle.setImageDrawable(drawable)
+    }
+
     override fun onStart() {
         super.onStart()
         tickClock()
+        VisualizerView.colorListeners.add(circleListener)
+        VisualizerView.showingListeners.add(circlePresetListener)
+        updateColorCircle()
     }
 
     override fun onStop() {
+        VisualizerView.colorListeners.remove(circleListener)
+        VisualizerView.showingListeners.remove(circlePresetListener)
         binding.visualizerClockGroup.removeCallbacks(clock)
         super.onStop()
     }
@@ -615,6 +662,7 @@ class VisualizerActivity : AppCompatActivity() {
     private companion object {
         const val BAND_TOP = 0.25f
         const val KEY_CLOCK = "auxio_visualizer_clock"
+        const val KEY_CORNER_BUTTONS = "auxio_visualizer_corner_buttons"
         const val BAND_BOTTOM = 0.82f
         const val LEVEL_MS = 900L
         const val FLIP_MS = 2600L
