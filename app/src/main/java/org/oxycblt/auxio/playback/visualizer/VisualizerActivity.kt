@@ -137,6 +137,7 @@ class VisualizerActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityVisualizerBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        setupClock()
         audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
         volumeControlStream = AudioManager.STREAM_MUSIC
 
@@ -226,6 +227,44 @@ class VisualizerActivity : AppCompatActivity() {
                 launch { playbackModel.positionDs.collect { updateProgress(it) } }
             }
         }
+    }
+
+    // The clock in the top left corner. Tapping the corner turns it on or off (remembered).
+    private val clock = Runnable { tickClock() }
+    private val timeFormat by lazy { android.text.format.DateFormat.getTimeFormat(this) }
+    private val dateFormat by lazy { java.text.SimpleDateFormat("EEEE, d MMM", java.util.Locale.getDefault()) }
+
+    private fun clockOn() = preferences.getBoolean(KEY_CLOCK, false)
+
+    private fun setupClock() {
+        binding.visualizerClockGroup.alpha = if (clockOn()) 1f else 0f
+        binding.visualizerClockTouch.setOnClickListener {
+            val on = !clockOn()
+            preferences.edit().putBoolean(KEY_CLOCK, on).apply()
+            binding.visualizerClockGroup.animate().alpha(if (on) 1f else 0f).setDuration(250).start()
+            if (on) tickClock()
+        }
+    }
+
+    /** Show the time, and wake again at the start of the next minute. */
+    private fun tickClock() {
+        val group = binding.visualizerClockGroup
+        group.removeCallbacks(clock)
+        if (!clockOn()) return
+        val now = java.util.Date()
+        binding.visualizerClock.text = timeFormat.format(now)
+        binding.visualizerDate.text = dateFormat.format(now).uppercase(java.util.Locale.getDefault())
+        group.postDelayed(clock, 60_000L - System.currentTimeMillis() % 60_000L + 50)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        tickClock()
+    }
+
+    override fun onStop() {
+        binding.visualizerClockGroup.removeCallbacks(clock)
+        super.onStop()
     }
 
     override fun onDestroy() {
@@ -575,6 +614,7 @@ class VisualizerActivity : AppCompatActivity() {
 
     private companion object {
         const val BAND_TOP = 0.25f
+        const val KEY_CLOCK = "auxio_visualizer_clock"
         const val BAND_BOTTOM = 0.82f
         const val LEVEL_MS = 900L
         const val FLIP_MS = 2600L
