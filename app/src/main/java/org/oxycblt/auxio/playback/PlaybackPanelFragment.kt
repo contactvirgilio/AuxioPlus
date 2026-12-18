@@ -273,8 +273,7 @@ class PlaybackPanelFragment :
                 return true
             }
             R.id.action_palette -> {
-                // New colours right away, on every visualizer.
-                VisualizerView.nextColors()
+                PaletteDialogs.showCollection(requireContext())
                 return true
             }
         }
@@ -296,7 +295,7 @@ class PlaybackPanelFragment :
 
     /**
      * A circle in the toolbar shows the colours on screen: the hand-picked palette's own swatch, or
-     * a ring of the random colours. Tapping it moves on to new colours. Hidden with the cover.
+     * a ring of the random colours. Tapping it opens the palettes discovered. Hidden with the cover.
      */
     private fun updatePalette() {
         val toolbar = requireBinding().playbackToolbar
@@ -320,7 +319,7 @@ class PlaybackPanelFragment :
                         setBounds(0, 0, size, size)
                     }
             toolbar.setMenuItemDrawable(
-                R.id.action_palette, drawable, preset?.name ?: getString(R.string.lbl_new_colors))
+                R.id.action_palette, drawable, preset?.name ?: getString(R.string.set_palette_collection))
         }
         // Showing or hiding an action draws the buttons again, so the heart needs its state back.
         updateHeart()
