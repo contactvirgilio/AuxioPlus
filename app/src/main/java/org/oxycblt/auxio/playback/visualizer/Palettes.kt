@@ -31,6 +31,8 @@ enum class Tier {
     LEGENDARY,
     /** The odd ones: stripes, single colours, nearly invisible. */
     UNIQUE,
+    /** Colours the user saved and named themselves. They never turn up at random. */
+    SAVED,
 }
 
 /**
@@ -261,6 +263,98 @@ class PaletteCollection private constructor(context: Context) {
             instance
                 ?: synchronized(this) {
                     instance ?: PaletteCollection(context.applicationContext).also { instance = it }
+                }
+    }
+}
+
+/**
+ * Up to [MAX] palettes the user saved from the colours on screen, each with a name. They're kept as
+ * one line each: `id|banded|colours|name`, and travel in the backup as `saved:` lines.
+ */
+class SavedPalettes private constructor(context: Context) {
+    private val preferences = PreferenceManager.getDefaultSharedPreferences(context)
+
+    fun all(): List<Preset> {
+        if (!preferences.getBoolean(KEY_SEEDED, false)) {
+            // The first one, saved by hand from a screenshot.
+            preferences
+                .edit()
+                .putBoolean(KEY_SEEDED, true)
+                .putString(KEY, encode(Preset(
+                    "saved_arctic_twilight", "Arctic Twilight", Tier.SAVED, false,
+                    intArrayOf(0xFFA9CBED.toInt(), 0xFFDC7ACB.toInt(), 0xFFE0B643.toInt()))))
+                .apply()
+        }
+        return preferences.getString(KEY, "").orEmpty().lines().mapNotNull(::decode)
+    }
+
+    fun isFull() = all().size >= MAX
+
+    /** Save [colors] as [name]. @return False when every slot is taken. */
+    fun add(name: String, colors: IntArray, banded: Boolean): Boolean {
+        val now = all()
+        if (now.size >= MAX) return false
+        val preset =
+            Preset("saved_${System.currentTimeMillis()}", name.ifBlank { "Saved ${now.size + 1}" },
+                Tier.SAVED, banded, colors.copyOf())
+        write(now + preset)
+        return true
+    }
+
+    fun rename(id: String, name: String) =
+        write(all().map {
+            if (it.id == id) Preset(it.id, name.ifBlank { it.name }, Tier.SAVED, it.banded, it.colors)
+            else it
+        })
+
+    fun remove(id: String) = write(all().filter { it.id != id })
+
+    /** The saved palettes as backup lines. */
+    fun backupLines() = all().map { BACKUP_PREFIX + encode(it) }
+
+    /** Merge in `saved:` lines from a backup, up to [MAX]. @return How many were new. */
+    fun merge(lines: Collection<String>): Int {
+        val now = all().toMutableList()
+        var added = 0
+        for (line in lines) {
+            val preset = decode(line.removePrefix(BACKUP_PREFIX)) ?: continue
+            if (now.size >= MAX) break
+            if (now.any { it.id == preset.id }) continue
+            now += preset
+            added++
+        }
+        if (added > 0) write(now)
+        return added
+    }
+
+    private fun write(list: List<Preset>) =
+        preferences.edit().putString(KEY, list.joinToString("\n", transform = ::encode)).apply()
+
+    private fun encode(p: Preset) =
+        p.id + "|" + (if (p.banded) 1 else 0) + "|" +
+            p.colors.joinToString(",") { Integer.toHexString(it) } + "|" + p.name.replace('\n', ' ')
+
+    private fun decode(line: String): Preset? {
+        val parts = line.split('|', limit = 4)
+        if (parts.size < 4 || parts[0].isBlank()) return null
+        val colors =
+            parts[2].split(',').mapNotNull { it.toLongOrNull(16)?.toInt() }.toIntArray()
+        if (colors.isEmpty()) return null
+        return Preset(parts[0], parts[3], Tier.SAVED, parts[1] == "1", colors)
+    }
+
+    companion object {
+        const val MAX = 15
+        const val BACKUP_PREFIX = "saved:"
+        private const val KEY = "auxio_saved_palettes"
+        private const val KEY_SEEDED = "auxio_saved_palettes_seeded"
+
+        @Volatile private var instance: SavedPalettes? = null
+
+        fun get(context: Context) =
+            instance
+                ?: synchronized(this) {
+                    instance ?: SavedPalettes(context.applicationContext).also { instance = it }
                 }
     }
 }

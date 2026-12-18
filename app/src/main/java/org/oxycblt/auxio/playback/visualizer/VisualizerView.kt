@@ -184,7 +184,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     }
 
     private fun announce(preset: Preset) {
-        PaletteCollection.get(context).add(preset.id)
+        if (preset.tier != Tier.SAVED) PaletteCollection.get(context).add(preset.id)
         // The harder a palette is to come across, the more it sparkles and the longer it does.
         when (preset.tier) {
             Tier.RARE -> {
@@ -202,6 +202,8 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
                 sparkRate = 0.5f
                 sparkleUntil = SystemClock.elapsedRealtime() + 4500L
             }
+            // Your own colours: no sparkle.
+            Tier.SAVED -> sparkleUntil = 0L
         }
         onPresetShown?.invoke(preset)
     }
@@ -614,6 +616,10 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         /** The hand-picked palette on screen right now, or null while it is a random one. */
         var showing: Preset? = null
             private set
+
+        /** The colours to save: the hand-picked or saved palette's own, else the random three. */
+        fun colorsToSave(): Pair<IntArray, Boolean> =
+            showing?.let { it.colors.copyOf() to it.banded } ?: (onScreen.copyOf() to false)
 
         /** The bottom, middle and top colours mostly on screen right now. */
         val onScreen = IntArray(3)

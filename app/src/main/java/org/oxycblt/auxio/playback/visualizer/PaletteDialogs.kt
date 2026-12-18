@@ -110,14 +110,155 @@ object PaletteDialogs {
             }
             root.addView(grid)
         }
+        savedSection(context, root, hint) { dialog?.dismiss() }
         section(R.string.lbl_palettes_rare, Presets.RARE)
         section(R.string.lbl_palettes_legendary, Presets.LEGENDARY)
         section(R.string.lbl_palettes_unique, Presets.UNIQUE)
 
+        dialog =
+            MaterialAlertDialogBuilder(context)
+                .setTitle(R.string.set_palette_collection)
+                .setView(ScrollView(context).apply { addView(root) })
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+    }
+
+    private var dialog: androidx.appcompat.app.AlertDialog? = null
+
+    /**
+     * The user's own palettes: one circle each, a + that saves the colours on screen, and empty
+     * slots up to [SavedPalettes.MAX].
+     */
+    private fun savedSection(
+        context: Context,
+        root: LinearLayout,
+        hint: TextView,
+        close: () -> Unit,
+    ) {
+        val saved = SavedPalettes.get(context).all()
+        val density = context.resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+        val outline = context.getAttrColorCompat(MR.attr.colorOutlineVariant).defaultColor
+        val accent = context.getAttrColorCompat(MR.attr.colorPrimary).defaultColor
+        root.addView(
+            TextView(context).apply {
+                text =
+                    context.getString(
+                        R.string.fmt_palette_count,
+                        context.getString(R.string.lbl_palettes_saved),
+                        saved.size,
+                        SavedPalettes.MAX,
+                    )
+                setTextAppearance(MR.style.TextAppearance_Material3_LabelLarge)
+                setPadding(0, dp(12), 0, dp(8))
+            }
+        )
+        val grid = GridLayout(context).apply { columnCount = COLUMNS }
+        fun add(view: View) =
+            grid.addView(
+                view,
+                GridLayout.LayoutParams().apply {
+                    width = dp(40)
+                    height = dp(40)
+                    setMargins(dp(4), dp(4), dp(4), dp(4))
+                },
+            )
+        for (preset in saved) {
+            add(
+                View(context).apply {
+                    background = preset.swatch()
+                    contentDescription = preset.name
+                    setOnClickListener {
+                        close()
+                        showPreview(context, preset, offerCollection = true)
+                    }
+                }
+            )
+        }
+        if (saved.size < SavedPalettes.MAX) {
+            add(
+                android.widget.ImageView(context).apply {
+                    background =
+                        GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(Color.TRANSPARENT)
+                            setStroke(dp(2), accent, dp(4).toFloat(), dp(3).toFloat())
+                        }
+                    setImageResource(R.drawable.ic_add_24)
+                    imageTintList = android.content.res.ColorStateList.valueOf(accent)
+                    setPadding(dp(8), dp(8), dp(8), dp(8))
+                    contentDescription = context.getString(R.string.lbl_save_colors)
+                    setOnClickListener {
+                        close()
+                        askName(context, null) { name ->
+                            val (colors, banded) = VisualizerView.colorsToSave()
+                            // Nothing has been drawn yet, so there are no colours to keep.
+                            if (colors.any { it != 0 }) {
+                                SavedPalettes.get(context).add(name, colors, banded)
+                            }
+                            showCollection(context)
+                        }
+                    }
+                }
+            )
+        }
+        repeat(SavedPalettes.MAX - saved.size - 1) {
+            add(
+                View(context).apply {
+                    background =
+                        GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(Color.TRANSPARENT)
+                            setStroke(dp(1), outline)
+                        }
+                    setOnClickListener { hint.setText(R.string.lbl_save_hint) }
+                }
+            )
+        }
+        root.addView(grid)
+    }
+
+    /** Ask for a name, starting from [current]. */
+    private fun askName(context: Context, current: String?, done: (String) -> Unit) {
+        val density = context.resources.displayMetrics.density
+        val field =
+            android.widget.EditText(context).apply {
+                setSingleLine()
+                setText(current.orEmpty())
+                hint = context.getString(R.string.lbl_palette_name)
+                setSelection(text.length)
+            }
+        val frame =
+            FrameLayout(context).apply {
+                val pad = (24 * density).toInt()
+                setPadding(pad, (8 * density).toInt(), pad, 0)
+                addView(field)
+            }
         MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.set_palette_collection)
-            .setView(ScrollView(context).apply { addView(root) })
-            .setPositiveButton(android.R.string.ok, null)
+            .setTitle(if (current == null) R.string.lbl_save_colors else R.string.lbl_rename)
+            .setView(frame)
+            .setPositiveButton(R.string.lbl_save) { _, _ -> done(field.text.toString().trim()) }
+            .setNegativeButton(R.string.lbl_cancel, null)
+            .show()
+    }
+
+    /** Rename or delete a saved palette. */
+    private fun editSaved(context: Context, preset: Preset) {
+        MaterialAlertDialogBuilder(context)
+            .setTitle(preset.name)
+            .setItems(
+                arrayOf(context.getString(R.string.lbl_rename), context.getString(R.string.lbl_delete))
+            ) { _, which ->
+                if (which == 0) {
+                    askName(context, preset.name) { name ->
+                        SavedPalettes.get(context).rename(preset.id, name)
+                        showCollection(context)
+                    }
+                } else {
+                    SavedPalettes.get(context).remove(preset.id)
+                    showCollection(context)
+                }
+            }
             .show()
     }
 
@@ -148,6 +289,7 @@ object PaletteDialogs {
                         Tier.RARE -> R.string.lbl_palettes_rare
                         Tier.LEGENDARY -> R.string.lbl_palettes_legendary
                         Tier.UNIQUE -> R.string.lbl_palettes_unique
+                        Tier.SAVED -> R.string.lbl_palettes_saved
                     }
                 )
                 .setView(frame)
@@ -157,7 +299,10 @@ object PaletteDialogs {
                 .setNegativeButton(R.string.lbl_apply_session) { _, _ ->
                     VisualizerView.applyPresetForSession(preset)
                 }
-        if (offerCollection) {
+        if (preset.tier == Tier.SAVED) {
+            // Your own palettes: rename or delete instead.
+            builder.setNeutralButton(R.string.lbl_edit) { _, _ -> editSaved(context, preset) }
+        } else if (offerCollection) {
             builder.setNeutralButton(R.string.lbl_palette_collection_short) { _, _ ->
                 showCollection(context)
             }

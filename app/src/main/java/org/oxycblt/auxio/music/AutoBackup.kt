@@ -184,6 +184,9 @@ constructor(
         for (id in org.oxycblt.auxio.playback.visualizer.PaletteCollection.get(context).seen()) {
             palettes.append(id).append('\n')
         }
+        for (line in org.oxycblt.auxio.playback.visualizer.SavedPalettes.get(context).backupLines()) {
+            palettes.append(line).append('\n')
+        }
         zip.write(palettes.toString().toByteArray())
         zip.closeEntry()
 

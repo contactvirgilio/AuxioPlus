@@ -146,8 +146,12 @@ constructor(
     }
 
     /** @return How many palettes were newly added to the collection. */
-    fun restorePalettes(ids: List<String>) =
-        org.oxycblt.auxio.playback.visualizer.PaletteCollection.get(context).merge(ids)
+    fun restorePalettes(ids: List<String>): Int {
+        val (saved, found) =
+            ids.partition { it.startsWith(org.oxycblt.auxio.playback.visualizer.SavedPalettes.BACKUP_PREFIX) }
+        return org.oxycblt.auxio.playback.visualizer.PaletteCollection.get(context).merge(found) +
+            org.oxycblt.auxio.playback.visualizer.SavedPalettes.get(context).merge(saved)
+    }
 
     /** @return How many plays were added to the play log. */
     fun restoreActivity(activity: Activity): Int {

@@ -78,6 +78,7 @@ class PalettePreviewView(context: Context) : View(context) {
                 sparkRate = 0.5f
                 sparkleUntil = now + 4500L
             }
+            Tier.SAVED -> sparkleUntil = 0L
         }
         invalidate()
     }
