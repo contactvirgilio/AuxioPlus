@@ -85,6 +85,10 @@ constructor(
             clipToPadding = false
         }
         binding.toolbarActionGroup.apply {
+            // The action buttons are made in code and get generated ids, which can match other
+            // generated ids (a RecyclerView's) when Android rebuilds the app after closing it in
+            // the background. They hold no state, so keep them out of saving and restoring.
+            isSaveFromParentEnabled = false
             clipChildren = false
             clipToPadding = false
             spacing = 0
