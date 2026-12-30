@@ -189,6 +189,28 @@ object PaletteDialogs {
                     setPadding(dp(8), dp(8), dp(8), dp(8))
                     contentDescription = context.getString(R.string.lbl_save_colors)
                     setOnClickListener {
+                        // Hand-picked palettes are already in the collection, and colours that are
+                        // already saved don't need a second slot: show those instead of saving.
+                        val showing = VisualizerView.showing
+                        val (now, nowBanded) = VisualizerView.colorsToSave()
+                        val existing =
+                            if (showing != null && showing.tier != Tier.SAVED) showing
+                            else SavedPalettes.get(context).find(now, nowBanded) ?: showing
+                        if (existing != null) {
+                            android.widget.Toast.makeText(
+                                    context,
+                                    context.getString(
+                                        if (existing.tier == Tier.SAVED) R.string.fmt_palette_already_saved
+                                        else R.string.fmt_palette_in_collection,
+                                        existing.name,
+                                    ),
+                                    android.widget.Toast.LENGTH_LONG,
+                                )
+                                .show()
+                            close()
+                            showPreview(context, existing, offerCollection = true)
+                            return@setOnClickListener
+                        }
                         close()
                         askName(context, null) { name ->
                             val (colors, banded) = VisualizerView.colorsToSave()

@@ -270,6 +270,8 @@
     <string name="lbl_new_colors">New colors</string>
     <string name="lbl_palettes_saved">Saved</string>
     <string name="lbl_save_colors">Save these colors</string>
+    <string name="fmt_palette_in_collection">That\'s %s, it\'s already in your collection</string>
+    <string name="fmt_palette_already_saved">These colors are already saved as %s</string>
     <string name="lbl_save_hint">Tap + to save the colors on screen</string>
     <string name="lbl_palette_name">Name</string>
     <string name="lbl_apply_session">This session</string>

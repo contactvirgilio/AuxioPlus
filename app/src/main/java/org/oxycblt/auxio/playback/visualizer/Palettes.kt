@@ -291,6 +291,10 @@ class SavedPalettes private constructor(context: Context) {
 
     fun isFull() = all().size >= MAX
 
+    /** A saved palette with exactly these colours, if there is one. */
+    fun find(colors: IntArray, banded: Boolean) =
+        all().firstOrNull { it.banded == banded && it.colors.contentEquals(colors) }
+
     /** Save [colors] as [name]. @return False when every slot is taken. */
     fun add(name: String, colors: IntArray, banded: Boolean): Boolean {
         val now = all()
@@ -345,7 +349,7 @@ class SavedPalettes private constructor(context: Context) {
     }
 
     companion object {
-        const val MAX = 15
+        const val MAX = 25
         const val BACKUP_PREFIX = "saved:"
         private const val KEY = "auxio_saved_palettes"
         private const val KEY_SEEDED = "auxio_saved_palettes_seeded"
