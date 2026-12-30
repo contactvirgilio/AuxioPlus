@@ -458,7 +458,8 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
                 Ramp.fill(currentPalette, locked.colors, locked.banded)
                 currentPreset = locked
             }
-            nextPreset = locked
+            // The next palette is left alone, so its name and its colours still belong together
+            // once the session palette ends.
             t = 0f
         } else if (intervalMs <= 0L) {
             // Every song: hold the palette until the song changes, then fade into the next one.
