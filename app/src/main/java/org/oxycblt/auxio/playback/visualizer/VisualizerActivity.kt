@@ -283,20 +283,8 @@ class VisualizerActivity : AppCompatActivity() {
 
     private fun updateColorCircle() {
         val density = resources.displayMetrics.density
-        val size = (26 * density).toInt()
-        val preset = VisualizerView.showing
-        val drawable =
-            preset?.swatch(size)
-                ?: android.graphics.drawable.GradientDrawable().apply {
-                    shape = android.graphics.drawable.GradientDrawable.OVAL
-                    gradientType = android.graphics.drawable.GradientDrawable.SWEEP_GRADIENT
-                    val c = VisualizerView.onScreen
-                    colors =
-                        if (c.all { it == 0 }) intArrayOf(android.graphics.Color.GRAY, android.graphics.Color.GRAY)
-                        else intArrayOf(c[0], c[1], c[2], c[0])
-                    setStroke((2 * density).toInt(), android.graphics.Color.WHITE)
-                }
-        binding.visualizerColorCircle.setImageDrawable(drawable)
+        binding.visualizerColorCircle.setImageDrawable(
+            PaletteCircleDrawable.current((26 * density).toInt(), density))
     }
 
     override fun onStart() {

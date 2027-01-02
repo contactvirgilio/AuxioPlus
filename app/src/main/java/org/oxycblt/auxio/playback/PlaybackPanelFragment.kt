@@ -306,18 +306,7 @@ class PlaybackPanelFragment :
             val size = (22 * density).toInt()
             val preset = VisualizerView.showing
             val drawable =
-                preset?.swatch(size)
-                    ?: android.graphics.drawable.GradientDrawable().apply {
-                        shape = android.graphics.drawable.GradientDrawable.OVAL
-                        gradientType = android.graphics.drawable.GradientDrawable.SWEEP_GRADIENT
-                        val c = VisualizerView.onScreen
-                        colors =
-                            if (c.all { it == 0 }) intArrayOf(android.graphics.Color.GRAY, android.graphics.Color.GRAY)
-                            else intArrayOf(c[0], c[1], c[2], c[0])
-                        setStroke((2 * density).toInt(), android.graphics.Color.WHITE)
-                        setSize(size, size)
-                        setBounds(0, 0, size, size)
-                    }
+                org.oxycblt.auxio.playback.visualizer.PaletteCircleDrawable.current(size, density)
             toolbar.setMenuItemDrawable(
                 R.id.action_palette, drawable, preset?.name ?: getString(R.string.set_palette_collection))
         }
